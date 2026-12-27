@@ -29,14 +29,14 @@ pub fn render_registry_html() -> Str {
         "</head><body>",
         "<header class=\"topbar\"><div class=\"wrap topbar-inner\">",
         "<a class=\"brand\" href=\"/\">", acorn_mark_svg(), "<span>acorns.bitmunk.ai</span><span class=\"brand-sub\">native Bitmunk</span></a>",
-        "<nav class=\"nav-links\" aria-label=\"Primary\"><a href=\"#packages\">Packages</a><a href=\"#api\">REST API</a><a href=\"https://github.com/bitmunk-ai/acorns\">Acorns Repo</a><a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\">Manifesto</a><a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/THREAT_MODEL.md\">Threat Model</a><a href=\"/llms.txt\">llms.txt</a><a href=\"https://bitmunk.ai\">bitmunk.ai</a><a href=\"https://github.com/bitmunk-ai/registry\">Registry Source</a></nav>",
+        "<nav class=\"nav-links\" aria-label=\"Primary\"><a href=\"#packages\">Packages</a><a href=\"#api\">REST API</a><a href=\"https://github.com/bitmunk-ai/acorns\">Acorns Repo</a><a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\">Manifesto</a><a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/THREAT_MODEL.md\">Threat Model</a><a href=\"https://bitmunk.ai\">bitmunk.ai</a><a href=\"https://github.com/bitmunk-ai/registry\">Registry Source</a></nav>",
         "</div></header>",
         "<section class=\"hero\"><div class=\"wrap\">",
         "<h1>Verified Acorn packages</h1>",
         "<p class=\"hero-lead\">Every package in the Bitmunk ecosystem resolves directly from tagged GitHub/Git tarballs via <code>acorn add &lt;pkg&gt;</code>, is pinned by deterministic SHA-256 Merkle digest, bounded by an explicit <code>allow_uses</code> capability ceiling across 12 canonical capabilities, and backed by pure-Bitmunk formal verification: <code>@verified</code> contracts checked by <code>bitmunk-core</code> and audited via <code>bitmunk report --no-cache --json</code>.</p>",
         "<search><div class=\"search-row\">",
         "<input id=\"q\" class=\"search-input\" type=\"search\" placeholder=\"Search packages (e.g. bm_odm, bitmunk-core, bmdock, web, crypto)...\" aria-label=\"Search packages\">",
-        "<select id=\"cat\" class=\"search-select\" aria-label=\"Category\"><option value=\"all\">All categories</option><option value=\"core\">core</option><option value=\"web\">web</option><option value=\"database\">database</option><option value=\"container\">container</option><option value=\"ai\">ai</option><option value=\"macos\">macos</option><option value=\"android\">android</option></select>",
+        "<select id=\"cat\" class=\"search-select\" aria-label=\"Category\"><option value=\"all\">All categories</option><option value=\"core\">core</option><option value=\"web\">web</option><option value=\"game\">game</option><option value=\"database\">database</option><option value=\"container\">container</option><option value=\"ai\">ai</option><option value=\"macos\">macos</option><option value=\"android\">android</option></select>",
         "<select id=\"cap\" class=\"search-select\" aria-label=\"Capability\"><option value=\"all\">All capabilities</option><option value=\"io\">io</option><option value=\"fs\">fs</option><option value=\"env\">env</option><option value=\"net\">net</option><option value=\"crypto\">crypto</option><option value=\"proc\">proc</option><option value=\"cache\">cache</option><option value=\"clock\">clock</option><option value=\"rand\">rand</option><option value=\"ai.decide\">ai.decide</option><option value=\"ai.answer\">ai.answer</option><option value=\"secret.expose\">secret.expose</option></select>",
         "<label class=\"check-pill\"><input id=\"ai-free\" type=\"checkbox\"> AI-free only</label>",
         "</div></search>",
@@ -55,7 +55,7 @@ pub fn render_registry_html() -> Str {
         "<div class=\"api-card\"><code>POST /v1/verify</code><p>Verify consumer <code>allow_uses</code> ceiling and expected lockfile hash.</p></div>",
         "<div class=\"api-card\"><code>POST /v1/packages</code><p>Publish a package version with HTTPS Git coordinates (requires publish token).</p></div>",
         "</div></div></section>",
-        "<footer><div class=\"wrap foot-row\"><span>Built 100% in Bitmunk 0.6.0 &middot; Deployed via bmdock FROM scratch on Cloud Run + Firestore</span><span><a href=\"https://github.com/bitmunk-ai/acorns\">Acorns</a> &middot; <a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\">Manifesto</a> &middot; <a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/THREAT_MODEL.md\">Threat Model</a> &middot; <a href=\"/llms.txt\">/llms.txt</a> &middot; <a href=\"/health\">/health</a> &middot; <a href=\"https://bitmunk.ai\">bitmunk.ai</a></span></div></footer>",
+        "<footer><div class=\"wrap foot-row\"><span>Built 100% in Bitmunk 0.6.1 &middot; Deployed via bmdock FROM scratch on Cloud Run + Firestore</span><span><a href=\"https://github.com/bitmunk-ai/acorns\">Acorns</a> &middot; <a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\">Manifesto</a> &middot; <a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/THREAT_MODEL.md\">Threat Model</a> &middot; <a href=\"/llms.txt\">/llms.txt</a> &middot; <a href=\"/health\">/health</a> &middot; <a href=\"https://bitmunk.ai\">bitmunk.ai</a></span></div></footer>",
         "<script src=\"/app.js\" defer></script></body></html>",
     ];
     return bm_web_kit.url.join_chunks(parts);
@@ -74,7 +74,7 @@ pub fn render_registry_llms_txt() -> Str {
         "- `GET /v1/packages/:name/:version`: fetch an immutable versioned snapshot from `package_versions` (for example `/v1/packages/bm_web_kit/0.5.0`).",
         "- `POST /v1/verify`: verify `{package_name, allow_uses, lock_hash}` against registry ceilings and Merkle digest.",
         "- `POST /v1/packages`: publish or upsert a package version (requires `ACORN_PUBLISH_TOKEN`, HTTPS URLs, relative `subdir`).",
-        "- `GET /health`: service health, engine version (`Bitmunk 0.6.0`), Firestore backend status, and package count.",
+        "- `GET /health`: service health, engine version (`Bitmunk 0.6.1`), Firestore backend status, and package count.",
         "- `GET /llms.txt`: this machine-readable index.",
         "",
         "## 12 Canonical Capabilities",
@@ -99,17 +99,20 @@ pub fn render_registry_llms_txt() -> Str {
     return out + "\n";
 }
 
-test "render_registry_html and render_registry_llms_txt expose v0.6.0, versioned API, and bitmunk-ai repos" {
+test "render_registry_html and render_registry_llms_txt expose v0.6.1, game filter, footer-only llms.txt, and bitmunk-ai repos" {
     let html = render_registry_html();
     assert(html.contains("<!DOCTYPE html>"));
     assert(html.contains("acorns.bitmunk.ai"));
-    assert(html.contains("Bitmunk 0.6.0"));
+    assert(html.contains("Bitmunk 0.6.1"));
     assert(html.contains("<svg viewBox=\"0 0 36 36\""));
     assert(html.contains("<search>"));
+    assert(html.contains("value=\"game\""));
     assert(html.contains("value=\"cache\""));
     assert(html.contains("value=\"clock\""));
     assert(html.contains("value=\"rand\""));
     assert(html.contains("value=\"ai.answer\""));
+    assert(!html.contains("<a href=\"/llms.txt\">llms.txt</a>"));
+    assert(html.contains("<a href=\"/llms.txt\">/llms.txt</a>"));
     assert(html.contains("/v1/packages/:name/:version"));
     assert(html.contains("github.com/bitmunk-ai/acorns"));
     assert(html.contains("github.com/bitmunk-ai/registry"));
@@ -118,7 +121,7 @@ test "render_registry_html and render_registry_llms_txt expose v0.6.0, versioned
     assert(!html.contains("nethunter/bitmunk"));
     let llms = render_registry_llms_txt();
     assert(llms.contains("GET /v1/packages/:name/:version"));
-    assert(llms.contains("Bitmunk 0.6.0"));
+    assert(llms.contains("Bitmunk 0.6.1"));
     assert(llms.contains("github.com/bitmunk-ai/acorns"));
     assert(llms.contains("POST /v1/verify"));
     assert(llms.contains("MANIFESTO.md"));

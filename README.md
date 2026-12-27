@@ -3,13 +3,13 @@
 Native Bitmunk HTTP registry service indexing SHA-256 Merkle-verified, capability-sandboxed Acorn packages hosted on GitHub and Git repositories.
 
 - **Production URL**: https://acorns.bitmunk.ai
-- **Engine**: Bitmunk `0.6.0` (`FROM scratch` static musl OCI image via `bmdock`)
+- **Engine**: Bitmunk `0.6.1` (`FROM scratch` static musl OCI image via `bmdock`)
 - **Backend**: Cloud Run (`acorns-registry`, `us-east1`) + Firestore REST v1 (`acorns-db`)
 - **Official Packages**: https://github.com/bitmunk-ai/acorns
 
 ## REST API
 
-- `GET /health` — Service status, engine version (`Bitmunk 0.6.0`), backend source (`firestore` or `seed`), and package count.
+- `GET /health` — Service status, engine version (`Bitmunk 0.6.1`), backend source (`firestore` or `seed`), and package count.
 - `GET /v1/packages` — List and filter packages (`?q=`, `?cat=`, `?cap=`, `?ai_free=1`).
 - `GET /v1/packages/:name` — Fetch latest package metadata including `repository`, `git_ref`, `subdir`, `tarball_url`, and 64-hex `merkle_sha256`.
 - `GET /v1/packages/:name/:version` — Fetch a versioned package snapshot from `package_versions` (for example `/v1/packages/bm_web_kit/0.5.0`).
@@ -19,7 +19,7 @@ Native Bitmunk HTTP registry service indexing SHA-256 Merkle-verified, capabilit
 
 ## Local Development & Verification
 
-Dependencies (`bm_json` `0.1.1` and `bm_web_kit` `0.5.1`) resolve directly from tagged GitHub tarballs into `ACORN_STORE_DIR` (defaults to `~/.acorn/store/v1`).
+Dependencies (`bm_json` `0.1.1` and `bm_web_kit` `0.6.0`) resolve directly from tagged GitHub tarballs into `ACORN_STORE_DIR` (defaults to `~/.acorn/store/v1`).
 
 ```bash
 acorn install . --json

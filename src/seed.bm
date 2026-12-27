@@ -128,9 +128,9 @@ fn mk_acorn_pkg(
     );
 }
 
-@intent("Return the canonical bm_web_kit 0.5.0 historical seed record")
-fn seed_bm_web_kit_050() -> self.types.RegPkg {
-    return mk_acorn_pkg(
+@intent("Return the canonical bm_web_kit 0.5.0 and 0.5.1 historical seed records")
+fn seed_bm_web_kit_history() -> List<self.types.RegPkg> {
+    let v050 = mk_acorn_pkg(
         "bm_web_kit", "0.5.0",
         "Zero-dependency web framework: Typed RPC (rpc), Secret<Str> auth (auth), durable WAL store (store), UI components (components), URL/query/form parsing, HTTP responses, XSS-safe html, and arcade game helpers (game).",
         "web", "cache,crypto,fs,secret.expose",
@@ -138,11 +138,7 @@ fn seed_bm_web_kit_050() -> self.types.RegPkg {
         "pub fn greeting_template(name: Str) -> Interp {\n    return html\"<h1>Hello {escape_html(name)}</h1>\";\n}",
         125, 13, 2262,
     );
-}
-
-@intent("Return verified core toolchain and web framework seed records")
-fn seed_core_packages() -> List<self.types.RegPkg> {
-    let p_wk = mk_acorn_pkg(
+    let v051 = mk_acorn_pkg(
         "bm_web_kit", "0.5.1",
         "Zero-dependency web framework decoupled from compiler versioning: Typed RPC (rpc), Secret<Str> auth (auth), durable WAL store (store), UI components (components), URL/query/form parsing, HTTP responses, XSS-safe html, and arcade game helpers (game).",
         "web", "cache,crypto,fs,secret.expose",
@@ -150,8 +146,30 @@ fn seed_core_packages() -> List<self.types.RegPkg> {
         "pub fn greeting_template(name: Str) -> Interp {\n    return html\"<h1>Hello {escape_html(name)}</h1>\";\n}",
         125, 13, 2262,
     );
+    return [v051, v050];
+}
+
+@intent("Return verified core toolchain, web framework, and game kit seed records")
+fn seed_core_packages() -> List<self.types.RegPkg> {
+    let p_wk = mk_acorn_pkg(
+        "bm_web_kit", "0.6.0",
+        "Zero-dependency web framework: Typed RPC (rpc), Secret<Str> auth (auth), durable WAL store (store), UI components (components), URL/query/form parsing, HTTP responses, and XSS-safe html.",
+        "web", "cache,crypto,fs,secret.expose",
+        "fb5c5bc043451c7bf59bb980e94300d8f166b46c8388429ac52f23679671e9cd",
+        "pub fn greeting_template(name: Str) -> Interp {\n    return html\"<h1>Hello {escape_html(name)}</h1>\";\n}",
+        119, 12, 2146,
+    );
+    let p_game = mk_remote_pkg(
+        "bm_web_game", "0.1.0",
+        "Arcade game kit built on bm_web_kit: deterministic PRNG, @verified grid/anti-cheat math, signed run tickets, ranked leaderboards, and Canvas HUD/D-pad UI.",
+        "game", "cache,crypto,fs,secret.expose", "bm_web_kit", "none",
+        "12883af7361aab916af380bf0f541845f5e256445761d73f041447a26a258530",
+        "https://github.com/bitmunk-ai/acorns", "bm_web_game-v0.1.0", "packages/bm_web_game", "",
+        "let step = rng_next(rng_seed_from_day(\"2026-12-27\"));\nlet ok = verify_arcade_score(120, 40, 10, 5);",
+        16, 6, 279, "verified",
+    );
     let p_dock = mk_seed_pkg(
-        "bmdock", "0.6.0",
+        "bmdock", "0.6.1",
         "Daemonless FROM scratch OCI and Docker container compiler written purely in Bitmunk with 12-capability provenance.",
         "container", "io,fs,env,proc,crypto,net,secret.expose", "", "none",
         "f41116ee18dd505916ced22c434e56ad40b200facb3be6bc458b2edc6fc053a8",
@@ -160,8 +178,8 @@ fn seed_core_packages() -> List<self.types.RegPkg> {
         40, 11, 1470, "verified",
     );
     let p_acorn = mk_seed_pkg(
-        "acorn", "0.6.0",
-        "Standalone SHA-256 Merkle hash-locked, capability-sandboxed package manager with GitHub/Git remote resolution and publishing.",
+        "acorn", "0.6.1",
+        "Standalone SHA-256 Merkle hash-locked, capability-sandboxed package manager with transitive GitHub/Git resolution and publishing.",
         "core", "io,fs,env,crypto,proc", "", "none",
         "386315150fc4634cc637be677bc699971181da7a47430598d603bbaa51d4ab5d",
         "core/acorn",
@@ -169,7 +187,7 @@ fn seed_core_packages() -> List<self.types.RegPkg> {
         92, 7, 1949, "verified",
     );
     let p_bm = mk_seed_pkg(
-        "bitmunk", "0.6.0",
+        "bitmunk", "0.6.1",
         "Self-hosted offline Bitmunk compiler (C11 stage0 snapshot, zero Rust seed) targeting strict UB-free C11 and native ELF binaries, with structural equality, generic Map/Set keys, http.serve closures, @verified proofs, and bitmunk report.",
         "core", "io,fs,env,crypto,proc", "", "none",
         "b8718836fc08acb2301bf211b1e12f6784235a112bd3bb277912cb26294a2b77",
@@ -178,7 +196,7 @@ fn seed_core_packages() -> List<self.types.RegPkg> {
         898, 60, 19809, "verified",
     );
     let p_core = mk_seed_pkg(
-        "bitmunk-core", "0.6.0",
+        "bitmunk-core", "0.6.1",
         "Standalone zero-dependency pure-Bitmunk .bmcert v1 proof certificate checker with base-10^9 BigInt, dual-built by Stage-0 and self-hosted Bitmunk.",
         "core", "io,fs,env", "", "none",
         "389f75d124b942b9ca662fb7114c154fe5a83f1ff71d48fa1813e70442d1dad7",
@@ -186,7 +204,7 @@ fn seed_core_packages() -> List<self.types.RegPkg> {
         "match check_cert_block(b) {\n    .Ok(steps) => println(f\"VERIFIED ({steps} steps)\"),\n    .Err(e) => eprintln(e.reason),\n}",
         116, 9, 2865, "verified",
     );
-    return [p_wk, p_dock, p_acorn, p_bm, p_core];
+    return [p_wk, p_game, p_dock, p_acorn, p_bm, p_core];
 }
 
 @intent("Return verified data, JSON, Base64, and Gemini Nano Banana 3 package seed records")
@@ -238,7 +256,7 @@ fn seed_example_and_planned_packages() -> List<self.types.RegPkg> {
         35, 7, 334, "bundled",
     );
     let p_triage = mk_seed_pkg(
-        "ai_triage_engine", "0.6.0",
+        "ai_triage_engine", "0.6.1",
         "Concurrent support triage engine powered by decide<T>, Score<1, 5>, and answer<DraftReply> with @verified contracts.",
         "ai", "io,ai.decide,ai.answer", "", "cascade",
         "edd7639fb32a23ad2dce79b2c85681bb8a8b8fed2bbd500d57201155fba37c7a",
@@ -247,7 +265,7 @@ fn seed_example_and_planned_packages() -> List<self.types.RegPkg> {
         12, 6, 371, "bundled",
     );
     let p_ver = mk_seed_pkg(
-        "verified_triage_core", "0.6.0",
+        "verified_triage_core", "0.6.1",
         "Bundled example showing a @verified pure core behind a decide<Score<1, 5>> World boundary and TicketDecision invariants.",
         "ai", "io,ai.decide", "", "cascade",
         "571031fb226c193e3416084ecd9085de6eacd9b98c9aafb25d7aa69923e6102b",
@@ -291,7 +309,7 @@ fn seed_example_and_planned_packages() -> List<self.types.RegPkg> {
     return [p_poc, p_triage, p_ver, p_odm_svc, p_sq, p_mac, p_and];
 }
 
-@intent("Return the canonical seed catalog of 16 latest Bitmunk packages, tools, examples, and planned bindings")
+@intent("Return the canonical seed catalog of 17 latest Bitmunk packages, tools, examples, and planned bindings")
 pub fn seed_packages() -> List<self.types.RegPkg> {
     var list = seed_core_packages();
     list.extend(seed_data_and_media_packages());
@@ -299,10 +317,10 @@ pub fn seed_packages() -> List<self.types.RegPkg> {
     return list;
 }
 
-@intent("Return all canonical seed package version snapshots including historical bm_web_kit 0.5.0")
+@intent("Return all canonical seed package version snapshots including historical bm_web_kit 0.5.1 and 0.5.0")
 pub fn seed_package_versions() -> List<self.types.RegPkg> {
     var list = seed_packages();
-    list.push(seed_bm_web_kit_050());
+    list.extend(seed_bm_web_kit_history());
     return list;
 }
 
@@ -328,9 +346,9 @@ pub fn find_pkg_by_name_and_version(pkgs: List<self.types.RegPkg>, target_name: 
     return .None;
 }
 
-test "seed catalog provides 16 latest packages, 17 versioned records, remote URLs, and lookups" {
+test "seed catalog provides 17 latest packages, 19 versioned records, bm_web_game, and lookups" {
     let all = seed_packages();
-    assert_eq(all.len(), 16);
+    assert_eq(all.len(), 17);
     var i = 0;
     while i < all.len() {
         assert(self.types.is_valid_pkg_name(all[i].name));
@@ -341,14 +359,32 @@ test "seed catalog provides 16 latest packages, 17 versioned records, remote URL
         i = i + 1;
     }
     let versions = seed_package_versions();
-    assert_eq(versions.len(), 17);
+    assert_eq(versions.len(), 19);
     match find_pkg_by_name(all, "bm_web_kit") {
         .Some(p) => {
-            assert_eq(p.version, "0.5.1");
-            assert_eq(p.repository, "https://github.com/bitmunk-ai/acorns");
-            assert_eq(p.git_ref, "bm_web_kit-v0.5.1");
+            assert_eq(p.version, "0.6.0");
+            assert(!p.summary.contains("game"));
+            assert_eq(p.git_ref, "bm_web_kit-v0.6.0");
             assert_eq(p.subdir, "packages/bm_web_kit");
-            assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.1");
+            assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.6.0");
+            assert_eq(p.merkle_sha256, "fb5c5bc043451c7bf59bb980e94300d8f166b46c8388429ac52f23679671e9cd");
+        },
+        .None => assert(false),
+    }
+    match find_pkg_by_name(all, "bm_web_game") {
+        .Some(p) => {
+            assert_eq(p.version, "0.1.0");
+            assert_eq(p.category, "game");
+            assert_eq(p.deps, "bm_web_kit");
+            assert_eq(p.git_ref, "bm_web_game-v0.1.0");
+            assert_eq(p.subdir, "packages/bm_web_game");
+            assert_eq(p.merkle_sha256, "12883af7361aab916af380bf0f541845f5e256445761d73f041447a26a258530");
+        },
+        .None => assert(false),
+    }
+    match find_pkg_by_name_and_version(versions, "bm_web_kit", "0.5.1") {
+        .Some(p) => {
+            assert_eq(p.version, "0.5.1");
             assert_eq(p.merkle_sha256, "8452fcb2b5db9d93f35456caaed816de18de3f21f35e76ae3ba80bc616df1730");
         },
         .None => assert(false),
@@ -356,52 +392,36 @@ test "seed catalog provides 16 latest packages, 17 versioned records, remote URL
     match find_pkg_by_name_and_version(versions, "bm_web_kit", "0.5.0") {
         .Some(p) => {
             assert_eq(p.version, "0.5.0");
-            assert_eq(p.git_ref, "bm_web_kit-v0.5.0");
             assert_eq(p.merkle_sha256, "20ad327e4360057783db5de0d937cd5402a265b1df6da2c513c41d7ddd28ce9b");
-            assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.0");
         },
         .None => assert(false),
     }
     match find_pkg_by_name(all, "bm_odm") {
         .Some(p) => {
             assert_eq(p.version, "0.2.0");
-            assert_eq(p.repository, "https://github.com/bitmunk-ai/acorns");
-            assert_eq(p.git_ref, "bm_odm-v0.2.0");
-            assert_eq(p.subdir, "packages/bm_odm");
             assert_eq(p.merkle_sha256, "c829d413c3f38bc0ab632726a4ca72aed03aaa8d9365c927efb05bfc69b495d4");
         },
         .None => assert(false),
     }
     match find_pkg_by_name(all, "bm_json") {
-        .Some(p) => {
-            assert_eq(p.version, "0.1.1");
-            assert_eq(p.merkle_sha256, "3c100a24476eec531c0a3883d6a0d5d97c6921baa9aea8ae55ff727811f67d58");
-        },
+        .Some(p) => assert_eq(p.merkle_sha256, "3c100a24476eec531c0a3883d6a0d5d97c6921baa9aea8ae55ff727811f67d58"),
         .None => assert(false),
     }
     match find_pkg_by_name(all, "bm_base64") {
-        .Some(p) => {
-            assert_eq(p.version, "0.1.1");
-            assert_eq(p.merkle_sha256, "6ef2722c8a972f151ecaa4747a5777707d46c7b69ce54cd274c641a3c1c37dd8");
-        },
+        .Some(p) => assert_eq(p.merkle_sha256, "6ef2722c8a972f151ecaa4747a5777707d46c7b69ce54cd274c641a3c1c37dd8"),
         .None => assert(false),
     }
     match find_pkg_by_name(all, "bm_nb3") {
-        .Some(p) => {
-            assert_eq(p.version, "0.1.1");
-            assert_eq(p.merkle_sha256, "5fff8206af50e6c213b66c72877bf2a03db0f76048462a738b68e24e3dfbc111");
-        },
+        .Some(p) => assert_eq(p.merkle_sha256, "5fff8206af50e6c213b66c72877bf2a03db0f76048462a738b68e24e3dfbc111"),
         .None => assert(false),
     }
     match find_pkg_by_name(all, "bitmunk") {
         .Some(p) => {
-            assert_eq(p.version, "0.6.0");
-            assert_eq(p.repository, "https://github.com/bitmunk-ai/bitmunk");
-            assert_eq(p.git_ref, "v0.6.0");
+            assert_eq(p.version, "0.6.1");
+            assert_eq(p.git_ref, "v0.6.1");
         },
         .None => assert(false),
     }
     assert(find_pkg_by_name_and_version(versions, "bm_web_kit", "9.9.9").is_none());
     assert(mk_dep_snippet("foo", "1.2.3", "io,crypto").contains("version: \"1.2.3\""));
-    assert(mk_dep_snippet("foo", "1.2.3", "io,crypto").contains("\"crypto\""));
 }

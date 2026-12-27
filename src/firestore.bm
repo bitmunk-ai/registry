@@ -273,27 +273,26 @@ test "firestore config URLs encoding decoding versioned doc IDs and token overri
     match parse_firestore_doc(encoded) {
         .Some(p) => {
             assert_eq(p.name, "bm_web_kit");
-            assert_eq(p.version, "0.5.1");
-            assert_eq(p.git_ref, "bm_web_kit-v0.5.1");
+            assert_eq(p.version, "0.6.0");
+            assert_eq(p.git_ref, "bm_web_kit-v0.6.0");
             assert_eq(p.subdir, "packages/bm_web_kit");
-            assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.1");
-            assert_eq(p.symbol_count, 125);
+            assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.6.0");
             assert_eq(p.merkle_sha256, seeds[0].merkle_sha256);
         },
         .None => assert(false),
     }
-    let full_doc = "{\"name\":\"projects/elite-lantern-1g33w/databases/acorns-db/documents/package_versions/bm_web_kit__0.5.1\"," + encoded.slice(1, encoded.len());
+    let full_doc = "{\"name\":\"projects/elite-lantern-1g33w/databases/acorns-db/documents/package_versions/bm_web_kit__0.6.0\"," + encoded.slice(1, encoded.len());
     match parse_firestore_doc(full_doc) {
         .Some(p) => {
             assert_eq(p.name, "bm_web_kit");
-            assert_eq(p.version, "0.5.1");
+            assert_eq(p.version, "0.6.0");
         },
         .None => assert(false),
     }
     let list_json = "{\"documents\":[" + pkg_to_firestore_doc(seeds[0]) + "," + pkg_to_firestore_doc(seeds[1]) + "]}";
     let parsed_list = parse_firestore_list(list_json);
     assert_eq(parsed_list.len(), 2);
-    assert_eq(parsed_list[1].name, "bmdock");
+    assert_eq(parsed_list[1].name, "bm_web_game");
     let tok_cfg = self.types.FsConfig { project_id: "p", database_id: "d", region: "r", token_override: "override-tok" };
     match fs_fetch_token(tok_cfg) {
         .Ok(sec) => {

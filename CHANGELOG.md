@@ -4,6 +4,24 @@ All notable changes to the Acorn Package Registry (`bitmunk-ai/registry`) are do
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-27
+
+### Added
+
+- Indexed `bm_web_game` `0.1.0` (`category: "game"`, `deps: ["bm_web_kit"]`, `git_ref: "bm_web_game-v0.1.0"`, `subdir: "packages/bm_web_game"`).
+- Added `game` category filter option to the registry search UI.
+- Preserved `bm_web_kit` `0.5.1` alongside `0.5.0` in `package_versions` historical seed snapshots.
+
+### Changed
+
+- Updated `bm_web_kit` latest seed and registry dependency to `0.6.0` (arcade game helpers extracted into `bm_web_game`).
+- Updated `/health`, UI banners, `/llms.txt`, and core toolchain seed entries (`bitmunk`, `acorn`, `bitmunk-core`, `bmdock`, `ai_triage_engine`, `verified_triage_core`) to `0.6.1`.
+- Removed `/llms.txt` from the primary human top navbar while keeping the route live and linked in the technical footer.
+
+### Fixed
+
+- Scoped Firestore single-document decoding in `parse_firestore_doc` to the `"fields"` object so the top-level document `"name"` no longer shadows `fields.name` on `GET /v1/packages/<name>/<version>` (shipped in `8eb60cb`).
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

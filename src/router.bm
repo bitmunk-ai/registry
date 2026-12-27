@@ -229,7 +229,7 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     let cfg = self.firestore.load_fs_config();
     if is_get && path == "/health" {
         let cat = load_catalog(cfg);
-        let payload = f"\{\"status\":\"ok\",\"service\":\"acorns-registry\",\"engine\":\"Bitmunk 0.6.0\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"region\":\"{bm_json.encode.json_escape(cfg.region)}\",\"backend\":\"{cat.backend}\",\"package_count\":{cat.pkgs.len()}}";
+        let payload = f"\{\"status\":\"ok\",\"service\":\"acorns-registry\",\"engine\":\"Bitmunk 0.6.1\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"region\":\"{bm_json.encode.json_escape(cfg.region)}\",\"backend\":\"{cat.backend}\",\"package_count\":{cat.pkgs.len()}}";
         return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", payload);
     }
     if is_get && path == "/v1/packages" {
@@ -275,7 +275,7 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     return bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"route not found\"}");
 }
 
-test "router serves v0.6.0 health, versioned packages, publish validation, and policy verification" {
+test "router serves v0.6.1 health, bm_web_game, versioned bm_web_kit, publish validation, and policy verification" {
     let idx = handle_http_request(bm_web_kit.http.http_test_req("GET", "/", ""));
     assert(idx.body.contains("<!DOCTYPE html>"));
     assert_eq(idx.headers.get("cache-control").unwrap_or(""), "public, max-age=60, s-maxage=300");
@@ -283,17 +283,25 @@ test "router serves v0.6.0 health, versioned packages, publish validation, and p
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/app.js", "")).headers.get("cache-control").unwrap_or(""), "public, max-age=300, s-maxage=3600");
     let llms = handle_http_request(bm_web_kit.http.http_test_req("GET", "/llms.txt", ""));
     assert_eq(llms.status, 200);
-    assert(llms.body.contains("acorns.bitmunk.ai") && llms.body.contains("Bitmunk 0.6.0"));
+    assert(llms.body.contains("acorns.bitmunk.ai") && llms.body.contains("Bitmunk 0.6.1"));
     let h = handle_http_request(bm_web_kit.http.http_test_req("GET", "/health", ""));
     assert(h.body.contains("\"service\":\"acorns-registry\""));
-    assert(h.body.contains("Bitmunk 0.6.0"));
+    assert(h.body.contains("Bitmunk 0.6.1"));
     assert_eq(h.headers.get("cache-control").unwrap_or(""), "no-store");
     let pkgs = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages?q=bmdock&ai_free=1", ""));
     assert(pkgs.body.contains("bmdock"));
     let one = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages/bm_web_kit", ""));
-    assert(one.body.contains("\"version\":\"0.5.1\""));
-    assert(one.body.contains("8452fcb2b5db9d93f35456caaed816de18de3f21f35e76ae3ba80bc616df1730"));
-    assert(one.body.contains("\"tarball_url\":\"https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.1\""));
+    assert(one.body.contains("\"version\":\"0.6.0\""));
+    assert(one.body.contains("fb5c5bc043451c7bf59bb980e94300d8f166b46c8388429ac52f23679671e9cd"));
+    assert(one.body.contains("\"tarball_url\":\"https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.6.0\""));
+    let game = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages/bm_web_game", ""));
+    assert_eq(game.status, 200);
+    assert(game.body.contains("\"category\":\"game\""));
+    assert(game.body.contains("\"deps\":[\"bm_web_kit\"]"));
+    assert(game.body.contains("12883af7361aab916af380bf0f541845f5e256445761d73f041447a26a258530"));
+    let v051 = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages/bm_web_kit/0.5.1", ""));
+    assert_eq(v051.status, 200);
+    assert(v051.body.contains("8452fcb2b5db9d93f35456caaed816de18de3f21f35e76ae3ba80bc616df1730"));
     let old_ver = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages/bm_web_kit/0.5.0", ""));
     assert_eq(old_ver.status, 200);
     assert(old_ver.body.contains("20ad327e4360057783db5de0d937cd5402a265b1df6da2c513c41d7ddd28ce9b"));
