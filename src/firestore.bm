@@ -75,28 +75,30 @@ pub fn pkg_to_firestore_doc(pkg: self.types.RegPkg) -> Str {
 
 @intent("Decode a Firestore REST v1 document JSON string into a RegPkg")
 pub fn parse_firestore_doc(raw: Str) -> Option<self.types.RegPkg> {
-    let name = self.json_util.fs_field_str(raw, "name");
+    let fields_idx = bm_web_kit.url.str_find(raw, "\"fields\"");
+    let scoped = if fields_idx >= 0 { raw.slice(fields_idx, raw.len()) } else { raw };
+    let name = self.json_util.fs_field_str(scoped, "name");
     if name == "" { return .None; }
     return .Some(self.types.RegPkg {
         name: name,
-        version: self.json_util.fs_field_str(raw, "version"),
-        summary: self.json_util.fs_field_str(raw, "summary"),
-        category: self.json_util.fs_field_str(raw, "category"),
-        capabilities: self.json_util.fs_field_str(raw, "capabilities"),
-        deps: self.json_util.fs_field_str(raw, "deps"),
-        ai_profile: self.json_util.fs_field_str(raw, "ai_profile"),
-        merkle_sha256: self.json_util.fs_field_str(raw, "merkle_sha256"),
-        repository: self.json_util.fs_field_str(raw, "repository"),
-        git_ref: self.json_util.fs_field_str(raw, "git_ref"),
-        subdir: self.json_util.fs_field_str(raw, "subdir"),
-        tarball_url: self.json_util.fs_field_str(raw, "tarball_url"),
-        author: self.json_util.fs_field_str(raw, "author"),
-        manifest_text: self.json_util.fs_field_str(raw, "manifest_text"),
-        source_snippet: self.json_util.fs_field_str(raw, "source_snippet"),
-        symbol_count: self.json_util.fs_field_int(raw, "symbol_count", 0),
-        test_count: self.json_util.fs_field_int(raw, "test_count", 0),
-        line_count: self.json_util.fs_field_int(raw, "line_count", 0),
-        status: self.json_util.fs_field_str(raw, "status"),
+        version: self.json_util.fs_field_str(scoped, "version"),
+        summary: self.json_util.fs_field_str(scoped, "summary"),
+        category: self.json_util.fs_field_str(scoped, "category"),
+        capabilities: self.json_util.fs_field_str(scoped, "capabilities"),
+        deps: self.json_util.fs_field_str(scoped, "deps"),
+        ai_profile: self.json_util.fs_field_str(scoped, "ai_profile"),
+        merkle_sha256: self.json_util.fs_field_str(scoped, "merkle_sha256"),
+        repository: self.json_util.fs_field_str(scoped, "repository"),
+        git_ref: self.json_util.fs_field_str(scoped, "git_ref"),
+        subdir: self.json_util.fs_field_str(scoped, "subdir"),
+        tarball_url: self.json_util.fs_field_str(scoped, "tarball_url"),
+        author: self.json_util.fs_field_str(scoped, "author"),
+        manifest_text: self.json_util.fs_field_str(scoped, "manifest_text"),
+        source_snippet: self.json_util.fs_field_str(scoped, "source_snippet"),
+        symbol_count: self.json_util.fs_field_int(scoped, "symbol_count", 0),
+        test_count: self.json_util.fs_field_int(scoped, "test_count", 0),
+        line_count: self.json_util.fs_field_int(scoped, "line_count", 0),
+        status: self.json_util.fs_field_str(scoped, "status"),
     });
 }
 
@@ -277,6 +279,14 @@ test "firestore config URLs encoding decoding versioned doc IDs and token overri
             assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.1");
             assert_eq(p.symbol_count, 125);
             assert_eq(p.merkle_sha256, seeds[0].merkle_sha256);
+        },
+        .None => assert(false),
+    }
+    let full_doc = "{\"name\":\"projects/elite-lantern-1g33w/databases/acorns-db/documents/package_versions/bm_web_kit__0.5.1\"," + encoded.slice(1, encoded.len());
+    match parse_firestore_doc(full_doc) {
+        .Some(p) => {
+            assert_eq(p.name, "bm_web_kit");
+            assert_eq(p.version, "0.5.1");
         },
         .None => assert(false),
     }
