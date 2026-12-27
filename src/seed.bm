@@ -1,0 +1,407 @@
+module registry.seed uses { crypto }
+
+@intent("Format a Go/SwiftPM-style Dep manifest snippet for acorn.bm")
+pub fn mk_dep_snippet(name: Str, version: Str, caps: Str) -> Str {
+    let sb = StrBuf.new();
+    sb.push("Dep { name: \"");
+    sb.push(name);
+    sb.push("\", version: \"");
+    sb.push(version);
+    sb.push("\", allow_uses: [");
+    if caps.trim() != "" {
+        var pos = 0;
+        var first = true;
+        while pos <= caps.len() {
+            let tail = caps.slice(pos, caps.len());
+            let c = bm_web_kit.url.str_find(tail, ",");
+            let seg = (if c < 0 { tail } else { tail.slice(0, c) }).trim();
+            if seg != "" {
+                if !first { sb.push(", "); }
+                sb.push("\"");
+                sb.push(seg);
+                sb.push("\"");
+                first = false;
+            }
+            pos = if c < 0 { caps.len() + 1 } else { pos + c + 1 };
+        }
+    }
+    sb.push("] }");
+    return sb.finish();
+}
+
+@intent("Construct a verified RegPkg record with explicit Git remote coordinates and tarball synthesis")
+pub fn mk_remote_pkg(
+    name: Str,
+    version: Str,
+    summary: Str,
+    category: Str,
+    capabilities: Str,
+    deps: Str,
+    ai_profile: Str,
+    merkle: Str,
+    repository: Str,
+    git_ref: Str,
+    subdir: Str,
+    tarball_url: Str,
+    snippet: Str,
+    symbol_count: Int,
+    test_count: Int,
+    line_count: Int,
+    status: Str,
+) -> self.types.RegPkg {
+    let digest = if self.types.is_sha256_hex(merkle) {
+        merkle
+    } else {
+        bm_web_kit.security.sha256_text(name + "@" + version + "|" + capabilities + "|" + ai_profile)
+    };
+    let resolved_tar = if tarball_url != "" {
+        tarball_url
+    } else {
+        self.types.synthesize_tarball_url(repository, git_ref)
+    };
+    return self.types.RegPkg {
+        name: name,
+        version: version,
+        summary: summary,
+        category: category,
+        capabilities: capabilities,
+        deps: deps,
+        ai_profile: ai_profile,
+        merkle_sha256: digest,
+        repository: repository,
+        git_ref: git_ref,
+        subdir: subdir,
+        tarball_url: resolved_tar,
+        author: "bitmunk-ai",
+        manifest_text: mk_dep_snippet(name, version, capabilities),
+        source_snippet: snippet,
+        symbol_count: symbol_count,
+        test_count: test_count,
+        line_count: line_count,
+        status: status,
+    };
+}
+
+@intent("Construct a verified RegPkg record pointing to bitmunk-ai/bitmunk at tag v<version>")
+pub fn mk_seed_pkg(
+    name: Str,
+    version: Str,
+    summary: Str,
+    category: Str,
+    capabilities: Str,
+    deps: Str,
+    ai_profile: Str,
+    merkle: Str,
+    subdir: Str,
+    snippet: Str,
+    symbol_count: Int,
+    test_count: Int,
+    line_count: Int,
+    status: Str,
+) -> self.types.RegPkg {
+    return mk_remote_pkg(
+        name, version, summary, category, capabilities, deps, ai_profile, merkle,
+        "https://github.com/bitmunk-ai/bitmunk", "v" + version, subdir, "",
+        snippet, symbol_count, test_count, line_count, status,
+    );
+}
+
+@intent("Construct a verified RegPkg record pointing to a tagged package in bitmunk-ai/acorns")
+fn mk_acorn_pkg(
+    name: Str,
+    version: Str,
+    summary: Str,
+    category: Str,
+    capabilities: Str,
+    merkle: Str,
+    snippet: Str,
+    symbol_count: Int,
+    test_count: Int,
+    line_count: Int,
+) -> self.types.RegPkg {
+    let tag = f"{name}-v{version}";
+    let subdir = f"packages/{name}";
+    return mk_remote_pkg(
+        name, version, summary, category, capabilities, "", "none", merkle,
+        "https://github.com/bitmunk-ai/acorns", tag, subdir, "",
+        snippet, symbol_count, test_count, line_count, "verified",
+    );
+}
+
+@intent("Return the canonical bm_web_kit 0.5.0 historical seed record")
+fn seed_bm_web_kit_050() -> self.types.RegPkg {
+    return mk_acorn_pkg(
+        "bm_web_kit", "0.5.0",
+        "Zero-dependency web framework: Typed RPC (rpc), Secret<Str> auth (auth), durable WAL store (store), UI components (components), URL/query/form parsing, HTTP responses, XSS-safe html, and arcade game helpers (game).",
+        "web", "cache,crypto,fs,secret.expose",
+        "20ad327e4360057783db5de0d937cd5402a265b1df6da2c513c41d7ddd28ce9b",
+        "pub fn greeting_template(name: Str) -> Interp {\n    return html\"<h1>Hello {escape_html(name)}</h1>\";\n}",
+        125, 13, 2262,
+    );
+}
+
+@intent("Return verified core toolchain and web framework seed records")
+fn seed_core_packages() -> List<self.types.RegPkg> {
+    let p_wk = mk_acorn_pkg(
+        "bm_web_kit", "0.5.1",
+        "Zero-dependency web framework decoupled from compiler versioning: Typed RPC (rpc), Secret<Str> auth (auth), durable WAL store (store), UI components (components), URL/query/form parsing, HTTP responses, XSS-safe html, and arcade game helpers (game).",
+        "web", "cache,crypto,fs,secret.expose",
+        "8452fcb2b5db9d93f35456caaed816de18de3f21f35e76ae3ba80bc616df1730",
+        "pub fn greeting_template(name: Str) -> Interp {\n    return html\"<h1>Hello {escape_html(name)}</h1>\";\n}",
+        125, 13, 2262,
+    );
+    let p_dock = mk_seed_pkg(
+        "bmdock", "0.6.0",
+        "Daemonless FROM scratch OCI and Docker container compiler written purely in Bitmunk with 12-capability provenance.",
+        "container", "io,fs,env,proc,crypto,net,secret.expose", "", "none",
+        "f41116ee18dd505916ced22c434e56ad40b200facb3be6bc458b2edc6fc053a8",
+        "tools/bmdock",
+        "let bundle = build_oci_bundle(app, elf_bytes, img_ref, \"65532:65532\", \"8080/tcp\", prov);",
+        40, 11, 1470, "verified",
+    );
+    let p_acorn = mk_seed_pkg(
+        "acorn", "0.6.0",
+        "Standalone SHA-256 Merkle hash-locked, capability-sandboxed package manager with GitHub/Git remote resolution and publishing.",
+        "core", "io,fs,env,crypto,proc", "", "none",
+        "386315150fc4634cc637be677bc699971181da7a47430598d603bbaa51d4ab5d",
+        "core/acorn",
+        "let ok = cmd_verify(\".\", true);",
+        92, 7, 1949, "verified",
+    );
+    let p_bm = mk_seed_pkg(
+        "bitmunk", "0.6.0",
+        "Self-hosted offline Bitmunk compiler (C11 stage0 snapshot, zero Rust seed) targeting strict UB-free C11 and native ELF binaries, with structural equality, generic Map/Set keys, http.serve closures, @verified proofs, and bitmunk report.",
+        "core", "io,fs,env,crypto,proc", "", "none",
+        "b8718836fc08acb2301bf211b1e12f6784235a112bd3bb277912cb26294a2b77",
+        "core/compiler",
+        "pub fn main() -> Int {\n    return drv_execute(drv_parse_args(env.args()));\n}",
+        898, 60, 19809, "verified",
+    );
+    let p_core = mk_seed_pkg(
+        "bitmunk-core", "0.6.0",
+        "Standalone zero-dependency pure-Bitmunk .bmcert v1 proof certificate checker with base-10^9 BigInt, dual-built by Stage-0 and self-hosted Bitmunk.",
+        "core", "io,fs,env", "", "none",
+        "389f75d124b942b9ca662fb7114c154fe5a83f1ff71d48fa1813e70442d1dad7",
+        "core/verifier",
+        "match check_cert_block(b) {\n    .Ok(steps) => println(f\"VERIFIED ({steps} steps)\"),\n    .Err(e) => eprintln(e.reason),\n}",
+        116, 9, 2865, "verified",
+    );
+    return [p_wk, p_dock, p_acorn, p_bm, p_core];
+}
+
+@intent("Return verified data, JSON, Base64, and Gemini Nano Banana 3 package seed records")
+fn seed_data_and_media_packages() -> List<self.types.RegPkg> {
+    let p_odm = mk_acorn_pkg(
+        "bm_odm", "0.2.0",
+        "Typed document ODM for GCP Firestore REST v1 (named DBs, Metadata ADC, exact Decimal sort keys, defer transactions) with offline Memory TDD engine and multi-DB-ready core.",
+        "database", "cache,clock,crypto,env,fs,net,rand,secret.expose",
+        "c829d413c3f38bc0ab632726a4ca72aed03aaa8d9365c927efb05bfc69b495d4",
+        "let page = odm_query<Order>(db, orders_col(), odm_on_index(\"by_org_created\", [odm_eq_str(\"org_id\", org)], .Desc, 25))?;",
+        235, 9, 4424,
+    );
+    let p_json = mk_acorn_pkg(
+        "bm_json", "0.1.1",
+        "Pure zero-capability JSON encoder, escaper, and Unicode-aware field decoder.",
+        "core", "",
+        "3c100a24476eec531c0a3883d6a0d5d97c6921baa9aea8ae55ff727811f67d58",
+        "let out = json_object([json_kv_str(\"name\", \"bm_json\"), json_kv_bool(\"pure\", true)]);",
+        26, 6, 554,
+    );
+    let p_b64 = mk_acorn_pkg(
+        "bm_base64", "0.1.1",
+        "Zero-capability pure-Bitmunk RFC 4648 standard/URL-safe Base64 and RFC 2397 data-URI codec with @verified sextet bounds.",
+        "core", "",
+        "6ef2722c8a972f151ecaa4747a5777707d46c7b69ce54cd274c641a3c1c37dd8",
+        "let uri = format_data_uri(\"image/png\", raw_bytes);",
+        16, 3, 267,
+    );
+    let p_nb3 = mk_acorn_pkg(
+        "bm_nb3", "0.1.1",
+        "First-party Gemini API Nano Banana 3 client: cutouts, renders, SVG_LAYERING with XSS sanitizer, multi-layer RGBA decomposition, and UPSCALE.",
+        "ai", "net,env,secret.expose",
+        "5fff8206af50e6c213b66c72877bf2a03db0f76048462a738b68e24e3dfbc111",
+        "let img = nb3_generate_image(\"cobalt enamel dial\", \"1:1\", true)?;",
+        31, 4, 551,
+    );
+    return [p_odm, p_json, p_b64, p_nb3];
+}
+
+@intent("Return bundled reference apps and planned platform binding seed records")
+fn seed_example_and_planned_packages() -> List<self.types.RegPkg> {
+    let p_poc = mk_remote_pkg(
+        "web_primitives_poc", "0.5.0",
+        "End-to-end web showcase combining Decimal billing, defer cleanup, par_map, structural equality, generic Map/Set keys, CoW isolation, and http.serve closures.",
+        "web", "io,crypto", "bm_json,bm_web_kit", "none",
+        "bf657f34439b195203b095876c2b256859bdb1b534a10f436982df6f23480348",
+        "https://github.com/bitmunk-ai/acorns", "v0.5.0", "examples/web_primitives_poc", "",
+        "let out = par_map(orders, limit: 4, timeout: 2s, fn(item: Str) -> Str {\n    return process_order(item);\n});",
+        35, 7, 334, "bundled",
+    );
+    let p_triage = mk_seed_pkg(
+        "ai_triage_engine", "0.6.0",
+        "Concurrent support triage engine powered by decide<T>, Score<1, 5>, and answer<DraftReply> with @verified contracts.",
+        "ai", "io,ai.decide,ai.answer", "", "cascade",
+        "edd7639fb32a23ad2dce79b2c85681bb8a8b8fed2bbd500d57201155fba37c7a",
+        "examples/ai_triage_engine",
+        "let batch = par {\n    route: decide<Queue>(ctx, \"Which queue?\"),\n    urg: decide<Score<1, 5>>(ctx, \"Urgency?\"),\n} timeout(10s);",
+        12, 6, 371, "bundled",
+    );
+    let p_ver = mk_seed_pkg(
+        "verified_triage_core", "0.6.0",
+        "Bundled example showing a @verified pure core behind a decide<Score<1, 5>> World boundary and TicketDecision invariants.",
+        "ai", "io,ai.decide", "", "cascade",
+        "571031fb226c193e3416084ecd9085de6eacd9b98c9aafb25d7aa69923e6102b",
+        "examples/verified_triage_core",
+        "@verified\npub fn clamp_budget(requested: Int, ceiling: Int) -> Int\n    requires(bounds) requested >= 0 && ceiling >= 0\n    ensures(bounded) result <= ceiling",
+        7, 2, 107, "bundled",
+    );
+    let p_odm_svc = mk_remote_pkg(
+        "firestore_odm_service", "0.2.0",
+        "Reference Typed RPC microservice backed by bm_odm (Firestore REST v1 or offline Memory engine) with exact Decimal ledger math.",
+        "database", "io,env,fs,net,crypto,secret.expose", "bm_odm,bm_web_kit", "none",
+        "a57f37f7891680ab4e39233827ebf3317529d7cdb249e612a5101871b4cd8457",
+        "https://github.com/bitmunk-ai/acorns", "v0.5.0", "examples/firestore_odm_service", "",
+        "let db = resolve_service_db();\nlet res = http.serve(host, port, handle_request);",
+        298, 2, 669, "bundled",
+    );
+    let p_sq = mk_remote_pkg(
+        "sqlite_kit", "0.1.0",
+        "Embedded SQLite driver accepting only parameterized sql\"...\" tagged Interp queries.",
+        "database", "fs", "bm_web_kit", "none", "",
+        "https://github.com/bitmunk-ai/acorns", "", "", "",
+        "let rows = db.query(conn, sql\"SELECT * FROM pkgs WHERE name = {name}\")?;",
+        10, 4, 240, "planned-binding",
+    );
+    let p_mac = mk_remote_pkg(
+        "macos_ui", "0.1.0",
+        "Native macOS AppKit and SwiftUI bindings for declarative Bitmunk desktop apps.",
+        "macos", "io", "", "none", "",
+        "https://github.com/bitmunk-ai/acorns", "", "", "",
+        "let win = macos.window(\"Bitmunk\", 960, 640);",
+        12, 3, 280, "planned-binding",
+    );
+    let p_and = mk_remote_pkg(
+        "android_sdk", "0.1.0",
+        "Android NDK and Jetpack Compose activity, deep-link intent, and UI bindings.",
+        "android", "io,fs,net", "", "none", "",
+        "https://github.com/bitmunk-ai/acorns", "", "", "",
+        "let route = android.intent_route(intent_uri);",
+        14, 4, 310, "planned-binding",
+    );
+    return [p_poc, p_triage, p_ver, p_odm_svc, p_sq, p_mac, p_and];
+}
+
+@intent("Return the canonical seed catalog of 16 latest Bitmunk packages, tools, examples, and planned bindings")
+pub fn seed_packages() -> List<self.types.RegPkg> {
+    var list = seed_core_packages();
+    list.extend(seed_data_and_media_packages());
+    list.extend(seed_example_and_planned_packages());
+    return list;
+}
+
+@intent("Return all canonical seed package version snapshots including historical bm_web_kit 0.5.0")
+pub fn seed_package_versions() -> List<self.types.RegPkg> {
+    var list = seed_packages();
+    list.push(seed_bm_web_kit_050());
+    return list;
+}
+
+@intent("Look up a package by exact name in a list")
+pub fn find_pkg_by_name(pkgs: List<self.types.RegPkg>, target: Str) -> Option<self.types.RegPkg> {
+    var i = 0;
+    while i < pkgs.len() {
+        if pkgs[i].name == target { return .Some(pkgs[i]); }
+        i = i + 1;
+    }
+    return .None;
+}
+
+@intent("Look up a package by exact name and version in a list")
+pub fn find_pkg_by_name_and_version(pkgs: List<self.types.RegPkg>, target_name: Str, target_ver: Str) -> Option<self.types.RegPkg> {
+    var i = 0;
+    while i < pkgs.len() {
+        if pkgs[i].name == target_name && pkgs[i].version == target_ver {
+            return .Some(pkgs[i]);
+        }
+        i = i + 1;
+    }
+    return .None;
+}
+
+test "seed catalog provides 16 latest packages, 17 versioned records, remote URLs, and lookups" {
+    let all = seed_packages();
+    assert_eq(all.len(), 16);
+    var i = 0;
+    while i < all.len() {
+        assert(self.types.is_valid_pkg_name(all[i].name));
+        assert(self.types.is_sha256_hex(all[i].merkle_sha256));
+        assert(all[i].manifest_text.contains(all[i].name));
+        assert(all[i].repository.starts_with("https://github.com/bitmunk-ai/"));
+        assert_eq(all[i].author, "bitmunk-ai");
+        i = i + 1;
+    }
+    let versions = seed_package_versions();
+    assert_eq(versions.len(), 17);
+    match find_pkg_by_name(all, "bm_web_kit") {
+        .Some(p) => {
+            assert_eq(p.version, "0.5.1");
+            assert_eq(p.repository, "https://github.com/bitmunk-ai/acorns");
+            assert_eq(p.git_ref, "bm_web_kit-v0.5.1");
+            assert_eq(p.subdir, "packages/bm_web_kit");
+            assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.1");
+            assert_eq(p.merkle_sha256, "8452fcb2b5db9d93f35456caaed816de18de3f21f35e76ae3ba80bc616df1730");
+        },
+        .None => assert(false),
+    }
+    match find_pkg_by_name_and_version(versions, "bm_web_kit", "0.5.0") {
+        .Some(p) => {
+            assert_eq(p.version, "0.5.0");
+            assert_eq(p.git_ref, "bm_web_kit-v0.5.0");
+            assert_eq(p.merkle_sha256, "20ad327e4360057783db5de0d937cd5402a265b1df6da2c513c41d7ddd28ce9b");
+            assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.0");
+        },
+        .None => assert(false),
+    }
+    match find_pkg_by_name(all, "bm_odm") {
+        .Some(p) => {
+            assert_eq(p.version, "0.2.0");
+            assert_eq(p.repository, "https://github.com/bitmunk-ai/acorns");
+            assert_eq(p.git_ref, "bm_odm-v0.2.0");
+            assert_eq(p.subdir, "packages/bm_odm");
+            assert_eq(p.merkle_sha256, "c829d413c3f38bc0ab632726a4ca72aed03aaa8d9365c927efb05bfc69b495d4");
+        },
+        .None => assert(false),
+    }
+    match find_pkg_by_name(all, "bm_json") {
+        .Some(p) => {
+            assert_eq(p.version, "0.1.1");
+            assert_eq(p.merkle_sha256, "3c100a24476eec531c0a3883d6a0d5d97c6921baa9aea8ae55ff727811f67d58");
+        },
+        .None => assert(false),
+    }
+    match find_pkg_by_name(all, "bm_base64") {
+        .Some(p) => {
+            assert_eq(p.version, "0.1.1");
+            assert_eq(p.merkle_sha256, "6ef2722c8a972f151ecaa4747a5777707d46c7b69ce54cd274c641a3c1c37dd8");
+        },
+        .None => assert(false),
+    }
+    match find_pkg_by_name(all, "bm_nb3") {
+        .Some(p) => {
+            assert_eq(p.version, "0.1.1");
+            assert_eq(p.merkle_sha256, "5fff8206af50e6c213b66c72877bf2a03db0f76048462a738b68e24e3dfbc111");
+        },
+        .None => assert(false),
+    }
+    match find_pkg_by_name(all, "bitmunk") {
+        .Some(p) => {
+            assert_eq(p.version, "0.6.0");
+            assert_eq(p.repository, "https://github.com/bitmunk-ai/bitmunk");
+            assert_eq(p.git_ref, "v0.6.0");
+        },
+        .None => assert(false),
+    }
+    assert(find_pkg_by_name_and_version(versions, "bm_web_kit", "9.9.9").is_none());
+    assert(mk_dep_snippet("foo", "1.2.3", "io,crypto").contains("version: \"1.2.3\""));
+    assert(mk_dep_snippet("foo", "1.2.3", "io,crypto").contains("\"crypto\""));
+}

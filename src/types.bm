@@ -1,0 +1,199 @@
+module registry.types uses {}
+
+@desc("Published package metadata record served by acorns.bitmunk.ai")
+pub struct RegPkg {
+    pub name: Str,
+    pub version: Str,
+    pub summary: Str,
+    pub category: Str,
+    pub capabilities: Str,
+    pub deps: Str,
+    pub ai_profile: Str,
+    pub merkle_sha256: Str,
+    pub repository: Str,
+    pub git_ref: Str,
+    pub subdir: Str,
+    pub tarball_url: Str,
+    pub author: Str,
+    pub manifest_text: Str,
+    pub source_snippet: Str,
+    pub symbol_count: Int,
+    pub test_count: Int,
+    pub line_count: Int,
+    pub status: Str,
+}
+
+@desc("Firestore REST configuration for the Acorn package registry backend")
+pub struct FsConfig {
+    pub project_id: Str,
+    pub database_id: Str,
+    pub region: Str,
+    pub token_override: Str,
+}
+
+@desc("HTTP response envelope returned by runtime http.request")
+pub struct HttpResp {
+    pub status: Int,
+    pub location: Str,
+    pub www_authenticate: Str,
+    pub docker_content_digest: Str,
+    pub content_type: Str,
+    pub body: Str,
+}
+
+@desc("Validated inbound request payload for POST /v1/verify")
+pub struct VerifyReq {
+    pub package_name: Str,
+    pub allow_uses: Str,
+    pub lock_hash: Str,
+} where self.package_name != ""
+
+@intent("Check whether a single char is a lowercase ASCII letter")
+fn is_lower_alpha(ch: Str) -> Bool {
+    return "abcdefghijklmnopqrstuvwxyz".contains(ch);
+}
+
+@intent("Check whether a single char is an ASCII digit")
+pub fn is_digit_char(ch: Str) -> Bool {
+    return ch.len() == 1 && "0123456789".contains(ch);
+}
+
+@intent("Validate an Acorn package name matching [a-z][a-z0-9_-]{1,63}")
+pub fn is_valid_pkg_name(name: Str) -> Bool {
+    let n = name.len();
+    if n < 2 || n > 64 { return false; }
+    if !is_lower_alpha(name.slice(0, 1)) { return false; }
+    var i = 1;
+    while i < n {
+        let ch = name.slice(i, i + 1);
+        if !is_lower_alpha(ch) && !is_digit_char(ch) && ch != "_" && ch != "-" {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+@intent("Validate a semver-like version string matching [0-9][0-9A-Za-z.+-]{0,31}")
+pub fn is_valid_version(ver: Str) -> Bool {
+    let n = ver.len();
+    if n < 1 || n > 32 { return false; }
+    if !is_digit_char(ver.slice(0, 1)) { return false; }
+    var i = 1;
+    while i < n {
+        let ch = bm_web_kit.url.to_lower(ver.slice(i, i + 1));
+        if !is_lower_alpha(ch) && !is_digit_char(ch) && ch != "." && ch != "-" && ch != "+" {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+@intent("Validate a 64-character lowercase hex SHA-256 string")
+pub fn is_sha256_hex(raw: Str) -> Bool {
+    if raw.len() != 64 { return false; }
+    var i = 0;
+    while i < 64 {
+        let ch = raw.slice(i, i + 1);
+        if !"0123456789abcdef".contains(ch) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+@intent("Check that every character in s belongs to the safe path/ref set [A-Za-z0-9._/-]")
+fn has_safe_path_chars(s: Str) -> Bool {
+    var i = 0;
+    while i < s.len() {
+        let ch = bm_web_kit.url.to_lower(s.slice(i, i + 1));
+        if !is_lower_alpha(ch) && !is_digit_char(ch) && ch != "." && ch != "_" && ch != "-" && ch != "/" {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+@intent("Validate that an optional package subdirectory is relative and free of traversal")
+pub fn is_safe_subdir(sub: Str) -> Bool {
+    if sub == "" { return true; }
+    if sub.len() > 200 { return false; }
+    if sub.starts_with("/") || sub.ends_with("/") { return false; }
+    if sub.contains("..") { return false; }
+    return has_safe_path_chars(sub);
+}
+
+@intent("Validate that an optional Git ref contains safe characters without traversal")
+pub fn is_safe_git_ref(ref_name: Str) -> Bool {
+    if ref_name == "" { return true; }
+    if ref_name.len() > 128 { return false; }
+    if ref_name.starts_with("-") || ref_name.starts_with("/") || ref_name.ends_with("/") { return false; }
+    if ref_name.contains("..") { return false; }
+    return has_safe_path_chars(ref_name);
+}
+
+@intent("Validate that an optional URL uses HTTPS without whitespace or control characters")
+pub fn is_https_url(url: Str) -> Bool {
+    if url == "" { return true; }
+    if url.len() <= 8 || url.len() > 512 { return false; }
+    if !url.starts_with("https://") { return false; }
+    if url.contains(" ") || url.contains("\t") || url.contains("\n") || url.contains("\r") || url.contains("\"") {
+        return false;
+    }
+    return true;
+}
+
+@intent("Synthesize a codeload GitHub tag tarball URL when repository is GitHub and git_ref is set")
+pub fn synthesize_tarball_url(repository: Str, git_ref: Str) -> Str {
+    if !repository.starts_with("https://github.com/") || git_ref == "" {
+        return "";
+    }
+    var tail = repository.slice(19, repository.len());
+    if tail.ends_with("/") {
+        tail = tail.slice(0, tail.len() - 1);
+    }
+    if tail.ends_with(".git") {
+        tail = tail.slice(0, tail.len() - 4);
+    }
+    let parts = tail.split("/");
+    if parts.len() != 2 || parts[0] == "" || parts[1] == "" {
+        return "";
+    }
+    return f"https://codeload.github.com/{parts[0]}/{parts[1]}/tar.gz/refs/tags/{git_ref}";
+}
+
+test "types validators check package names versions hashes subdirs refs and URLs" {
+    assert(is_valid_pkg_name("bm_web_kit"));
+    assert(is_valid_pkg_name("acorn-http"));
+    assert(!is_valid_pkg_name("A"));
+    assert(!is_valid_pkg_name("BadName"));
+    assert(!is_valid_pkg_name("../etc"));
+    assert(is_valid_version("0.2.0"));
+    assert(is_valid_version("1.2.3-beta.1+RC1"));
+    assert(!is_valid_version("v1.0"));
+    assert(is_sha256_hex("9383dca04fd75e3acd6a78633cbdd7cedbd52abdd9ce75ee454a475af91a0b78"));
+    assert(!is_sha256_hex("short"));
+    assert(is_digit_char("5"));
+    assert(!is_digit_char("x"));
+    assert(is_safe_subdir(""));
+    assert(is_safe_subdir("packages/bm_web_kit"));
+    assert(!is_safe_subdir("../secret"));
+    assert(!is_safe_subdir("packages/../bm_json"));
+    assert(!is_safe_subdir("/etc/passwd"));
+    assert(!is_safe_subdir("packages\\bm_json"));
+    assert(is_safe_git_ref("bm_web_kit-v0.5.1"));
+    assert(is_safe_git_ref("releases/v1.0.0"));
+    assert(!is_safe_git_ref("../main"));
+    assert(!is_safe_git_ref("-bad"));
+    assert(!is_safe_git_ref("bad ref"));
+    assert(is_https_url(""));
+    assert(is_https_url("https://github.com/bitmunk-ai/acorns"));
+    assert(!is_https_url("http://github.com/bitmunk-ai/acorns"));
+    assert(!is_https_url("file:///etc/passwd"));
+    assert(!is_https_url("https://example.com/a b"));
+    assert_eq(synthesize_tarball_url("https://github.com/bitmunk-ai/acorns", "bm_web_kit-v0.5.1"), "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.5.1");
+    assert_eq(synthesize_tarball_url("https://github.com/bitmunk-ai/acorns.git/", "bm_odm-v0.2.0"), "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_odm-v0.2.0");
+    assert_eq(synthesize_tarball_url("https://gitlab.com/org/repo", "v1.0.0"), "");
+    assert_eq(synthesize_tarball_url("https://github.com/bitmunk-ai/acorns", ""), "");
+}

@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to the Acorn Package Registry (`bitmunk-ai/registry`) are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.6.0] - 2026-12-27
+
+### Added
+
+- Extracted `acorns.bitmunk.ai` from the Bitmunk monorepo into its own standalone repository (`bitmunk-ai/registry`) with remote GitHub/Git dependencies (`bm_json` `0.1.1`, `bm_web_kit` `0.5.1`).
+- Extended `RegPkg` JSON API and Firestore schema with `git_ref`, `subdir`, and `tarball_url`.
+- Added immutable versioned Firestore collection `package_versions` (`<name>__<version>`) and `GET /v1/packages/<name>/<version>` endpoint.
+- Added HTTPS URL, relative `subdir` traversal (`..`), `git_ref`, and SHA-256 validation plus automatic GitHub `codeload.github.com` tarball URL synthesis in `POST /v1/packages`.
+- Added JSON string array parsing for `capabilities` and `deps` on publish payloads emitted by `acorn publish`.
+- Added GitHub Actions CI, `AGENTS.md`, `README.md`, and `.gitignore`.
+
+### Changed
+
+- Updated `/health` and UI/documentation banners to `Bitmunk 0.6.0`.
+- Pointed seed entries for `bm_base64`, `bm_json`, `bm_nb3`, `bm_odm`, and `bm_web_kit` (`0.5.1` latest + `0.5.0` historical snapshot) to tagged archives in `https://github.com/bitmunk-ai/acorns`.
+- Updated core toolchain seed entries (`bitmunk`, `acorn`, `bitmunk-core`, `bmdock`) to `0.6.0` on `https://github.com/bitmunk-ai/bitmunk`.
+- Updated the package inspector UI to display `acorn add <name>@<version>`, `git_ref`, `subdir`, and safe HTTPS source/tarball links.
+- Updated `firestore.rules` to explicitly document `package_versions` and remote Git metadata fields.
+
+## [0.5.0] - 2026-12-27
+
+### Added
+
+- Initial native Bitmunk Acorn registry service serving `acorns.bitmunk.ai` on Cloud Run with Firestore REST v1 persistence and `Secret<Str>` publish authentication.

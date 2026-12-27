@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install prebuilt Bitmunk toolchain
+        run: |
+          curl -fsSL https://github.com/bitmunk-ai/bitmunk/releases/latest/download/install.sh | sh
+          echo "$HOME/.bitmunk/bin" >> "$GITHUB_PATH"
+
+      - name: Install, verify, and test registry
+        run: |
+          acorn install . --json
+          acorn verify . --json
+          acorn test . --json

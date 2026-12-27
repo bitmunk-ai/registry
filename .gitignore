@@ -1,0 +1,8 @@
+target/
+.bitmunk/
+bin/
+dist/
+*.tar
+*.bmcert
+.env
+.env.*
