@@ -17,35 +17,6 @@ jobs:
           curl -fsSL https://github.com/bitmunk-ai/bitmunk/releases/latest/download/install.sh | sh
           echo "$HOME/.bitmunk/bin" >> "$GITHUB_PATH"
 
-      - name: Hydrate remote tarballs for acorn 0.5.x
-        run: |
-          if acorn --version | grep -q '^acorn 0\.5\.'; then
-            STORE_DIR="${ACORN_STORE_DIR:-$HOME/.acorn/store/v1}"
-            mkdir -p "$STORE_DIR"
-            jq -r 'to_entries[] | select(.value.path | startswith("https://")) | "\(.value.sha256_merkle)\t\(.value.path)"' acorn.lock.json | while IFS="$(printf '\t')" read -r sha src; do
-              [ -d "$STORE_DIR/$sha" ] && continue
-              url="${src%%#*}"
-              frag=""
-              case "$src" in *"#subdir="*) frag="${src#*#subdir=}" ;; esac
-              tmp="$(mktemp -d)"
-              curl -fsSL "$url" -o "$tmp/pkg.tar.gz"
-              mkdir -p "$tmp/unz"
-              tar -xzf "$tmp/pkg.tar.gz" -C "$tmp/unz"
-              root="$tmp/unz"
-              if [ ! -f "$root/acorn.bm" ]; then
-                top="$(find "$root" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-                [ -n "$top" ] && root="$top"
-              fi
-              if [ -n "$frag" ]; then
-                case "$frag" in *..* | /*) echo "invalid subdir: $frag" >&2; rm -rf "$tmp"; exit 1 ;; esac
-                root="$root/$frag"
-              fi
-              [ -f "$root/acorn.bm" ] || { echo "missing acorn.bm in $root" >&2; rm -rf "$tmp"; exit 1; }
-              mv "$root" "$STORE_DIR/$sha"
-              rm -rf "$tmp"
-            done
-          fi
-
       - name: Install, verify, and test registry
         run: |
           acorn install . --json
