@@ -4,6 +4,16 @@ All notable changes to the Acorn Package Registry (`bitmunk-ai/registry`) are do
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.4] - 2026-12-30
+
+### Fixed
+
+- Pinned dependency versions in registry seed metadata (`bm_web_game` now declares `deps: ["bm_web_kit@0.6.0"]`; `web_primitives_poc` and `firestore_odm_service` also carry pinned `name@version` dependency specifiers), matching versioned `deps` emitted by `acorn publish` (`>= 0.6.4`).
+
+### Changed
+
+- Bumped registry manifest, `/health` engine string, UI footer, `/llms.txt`, and `README.md` to `0.6.4`.
+
 ## [0.6.1] - 2026-12-27
 
 ### Added

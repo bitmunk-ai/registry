@@ -229,7 +229,7 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     let cfg = self.firestore.load_fs_config();
     if is_get && path == "/health" {
         let cat = load_catalog(cfg);
-        let payload = f"\{\"status\":\"ok\",\"service\":\"acorns-registry\",\"engine\":\"Bitmunk 0.6.1\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"region\":\"{bm_json.encode.json_escape(cfg.region)}\",\"backend\":\"{cat.backend}\",\"package_count\":{cat.pkgs.len()}}";
+        let payload = f"\{\"status\":\"ok\",\"service\":\"acorns-registry\",\"engine\":\"Bitmunk 0.6.4\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"region\":\"{bm_json.encode.json_escape(cfg.region)}\",\"backend\":\"{cat.backend}\",\"package_count\":{cat.pkgs.len()}}";
         return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", payload);
     }
     if is_get && path == "/v1/packages" {
@@ -275,7 +275,7 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     return bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"route not found\"}");
 }
 
-test "router serves v0.6.1 health, bm_web_game, versioned bm_web_kit, publish validation, and policy verification" {
+test "router serves v0.6.4 health, bm_web_game, versioned bm_web_kit, publish validation, and policy verification" {
     let idx = handle_http_request(bm_web_kit.http.http_test_req("GET", "/", ""));
     assert(idx.body.contains("<!DOCTYPE html>"));
     assert_eq(idx.headers.get("cache-control").unwrap_or(""), "public, max-age=60, s-maxage=300");
@@ -283,10 +283,10 @@ test "router serves v0.6.1 health, bm_web_game, versioned bm_web_kit, publish va
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/app.js", "")).headers.get("cache-control").unwrap_or(""), "public, max-age=300, s-maxage=3600");
     let llms = handle_http_request(bm_web_kit.http.http_test_req("GET", "/llms.txt", ""));
     assert_eq(llms.status, 200);
-    assert(llms.body.contains("acorns.bitmunk.ai") && llms.body.contains("Bitmunk 0.6.1"));
+    assert(llms.body.contains("acorns.bitmunk.ai") && llms.body.contains("Bitmunk 0.6.4"));
     let h = handle_http_request(bm_web_kit.http.http_test_req("GET", "/health", ""));
     assert(h.body.contains("\"service\":\"acorns-registry\""));
-    assert(h.body.contains("Bitmunk 0.6.1"));
+    assert(h.body.contains("Bitmunk 0.6.4"));
     assert_eq(h.headers.get("cache-control").unwrap_or(""), "no-store");
     let pkgs = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages?q=bmdock&ai_free=1", ""));
     assert(pkgs.body.contains("bmdock"));
@@ -297,7 +297,7 @@ test "router serves v0.6.1 health, bm_web_game, versioned bm_web_kit, publish va
     let game = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages/bm_web_game", ""));
     assert_eq(game.status, 200);
     assert(game.body.contains("\"category\":\"game\""));
-    assert(game.body.contains("\"deps\":[\"bm_web_kit\"]"));
+    assert(game.body.contains("\"deps\":[\"bm_web_kit@0.6.0\"]"));
     assert(game.body.contains("12883af7361aab916af380bf0f541845f5e256445761d73f041447a26a258530"));
     let v051 = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages/bm_web_kit/0.5.1", ""));
     assert_eq(v051.status, 200);
@@ -316,9 +316,10 @@ test "router serves v0.6.1 health, bm_web_game, versioned bm_web_kit, publish va
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("POST", "/v1/packages", "{}")).status, 503);
     assert(check_publish_token(Secret.new("abc"), "abc"));
     assert(!check_publish_token(Secret.new("abc"), "xyz"));
-    match build_published_pkg("{\"name\":\"my_pkg\",\"version\":\"1.0.0\",\"summary\":\"Demo pkg\",\"capabilities\":[\"crypto\",\"fs\"],\"repository\":\"https://github.com/bitmunk-ai/acorns\",\"git_ref\":\"my_pkg-v1.0.0\",\"subdir\":\"packages/my_pkg\"}") {
+    match build_published_pkg("{\"name\":\"my_pkg\",\"version\":\"1.0.0\",\"summary\":\"Demo pkg\",\"capabilities\":[\"crypto\",\"fs\"],\"deps\":\"bm_web_kit@0.6.0\",\"repository\":\"https://github.com/bitmunk-ai/acorns\",\"git_ref\":\"my_pkg-v1.0.0\",\"subdir\":\"packages/my_pkg\"}") {
         .Ok(p) => {
             assert_eq(p.capabilities, "crypto,fs");
+            assert_eq(p.deps, "bm_web_kit@0.6.0");
             assert_eq(p.tarball_url, "https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/my_pkg-v1.0.0");
             assert_eq(p.subdir, "packages/my_pkg");
         },

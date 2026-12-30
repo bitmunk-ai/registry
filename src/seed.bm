@@ -162,7 +162,7 @@ fn seed_core_packages() -> List<self.types.RegPkg> {
     let p_game = mk_remote_pkg(
         "bm_web_game", "0.1.0",
         "Arcade game kit built on bm_web_kit: deterministic PRNG, @verified grid/anti-cheat math, signed run tickets, ranked leaderboards, and Canvas HUD/D-pad UI.",
-        "game", "cache,crypto,fs,secret.expose", "bm_web_kit", "none",
+        "game", "cache,crypto,fs,secret.expose", "bm_web_kit@0.6.0", "none",
         "12883af7361aab916af380bf0f541845f5e256445761d73f041447a26a258530",
         "https://github.com/bitmunk-ai/acorns", "bm_web_game-v0.1.0", "packages/bm_web_game", "",
         "let step = rng_next(rng_seed_from_day(\"2026-12-27\"));\nlet ok = verify_arcade_score(120, 40, 10, 5);",
@@ -249,7 +249,7 @@ fn seed_example_and_planned_packages() -> List<self.types.RegPkg> {
     let p_poc = mk_remote_pkg(
         "web_primitives_poc", "0.5.0",
         "End-to-end web showcase combining Decimal billing, defer cleanup, par_map, structural equality, generic Map/Set keys, CoW isolation, and http.serve closures.",
-        "web", "io,crypto", "bm_json,bm_web_kit", "none",
+        "web", "io,crypto", "bm_json@0.1.1,bm_web_kit@0.5.0", "none",
         "bf657f34439b195203b095876c2b256859bdb1b534a10f436982df6f23480348",
         "https://github.com/bitmunk-ai/acorns", "v0.5.0", "examples/web_primitives_poc", "",
         "let out = par_map(orders, limit: 4, timeout: 2s, fn(item: Str) -> Str {\n    return process_order(item);\n});",
@@ -276,7 +276,7 @@ fn seed_example_and_planned_packages() -> List<self.types.RegPkg> {
     let p_odm_svc = mk_remote_pkg(
         "firestore_odm_service", "0.2.0",
         "Reference Typed RPC microservice backed by bm_odm (Firestore REST v1 or offline Memory engine) with exact Decimal ledger math.",
-        "database", "io,env,fs,net,crypto,secret.expose", "bm_odm,bm_web_kit", "none",
+        "database", "io,env,fs,net,crypto,secret.expose", "bm_odm@0.2.0,bm_web_kit@0.5.0", "none",
         "a57f37f7891680ab4e39233827ebf3317529d7cdb249e612a5101871b4cd8457",
         "https://github.com/bitmunk-ai/acorns", "v0.5.0", "examples/firestore_odm_service", "",
         "let db = resolve_service_db();\nlet res = http.serve(host, port, handle_request);",
@@ -375,7 +375,7 @@ test "seed catalog provides 17 latest packages, 19 versioned records, bm_web_gam
         .Some(p) => {
             assert_eq(p.version, "0.1.0");
             assert_eq(p.category, "game");
-            assert_eq(p.deps, "bm_web_kit");
+            assert_eq(p.deps, "bm_web_kit@0.6.0");
             assert_eq(p.git_ref, "bm_web_game-v0.1.0");
             assert_eq(p.subdir, "packages/bm_web_game");
             assert_eq(p.merkle_sha256, "12883af7361aab916af380bf0f541845f5e256445761d73f041447a26a258530");
