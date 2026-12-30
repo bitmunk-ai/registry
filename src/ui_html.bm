@@ -55,7 +55,7 @@ pub fn render_registry_html() -> Str {
         "<div class=\"api-card\"><code>POST /v1/verify</code><p>Verify consumer <code>allow_uses</code> ceiling and expected lockfile hash.</p></div>",
         "<div class=\"api-card\"><code>POST /v1/packages</code><p>Publish a package version with HTTPS Git coordinates (requires publish token).</p></div>",
         "</div></div></section>",
-        "<footer><div class=\"wrap foot-row\"><span>Built 100% in Bitmunk 0.6.4 &middot; Deployed via bmdock FROM scratch on Cloud Run + Firestore</span><span><a href=\"https://github.com/bitmunk-ai/acorns\">Acorns</a> &middot; <a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\">Manifesto</a> &middot; <a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/THREAT_MODEL.md\">Threat Model</a> &middot; <a href=\"/llms.txt\">/llms.txt</a> &middot; <a href=\"/health\">/health</a> &middot; <a href=\"https://bitmunk.ai\">bitmunk.ai</a></span></div></footer>",
+        "<footer><div class=\"wrap foot-row\"><span>Built 100% in Bitmunk 0.6.5 &middot; Deployed via bmdock FROM scratch on Cloud Run + Firestore</span><span><a href=\"https://github.com/bitmunk-ai/acorns\">Acorns</a> &middot; <a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/MANIFESTO.md\">Manifesto</a> &middot; <a href=\"https://github.com/bitmunk-ai/bitmunk/blob/main/docs/THREAT_MODEL.md\">Threat Model</a> &middot; <a href=\"/llms.txt\">/llms.txt</a> &middot; <a href=\"/health\">/health</a> &middot; <a href=\"https://bitmunk.ai\">bitmunk.ai</a></span></div></footer>",
         "<script src=\"/app.js\" defer></script></body></html>",
     ];
     return bm_web_kit.url.join_chunks(parts);
@@ -70,11 +70,11 @@ pub fn render_registry_llms_txt() -> Str {
         "",
         "## REST API",
         "- `GET /v1/packages`: list and filter packages (`?q=`, `?cat=`, `?cap=`, `?ai_free=1`).",
-        "- `GET /v1/packages/:name`: fetch latest package metadata including `repository`, `git_ref`, `subdir`, `tarball_url`, and `merkle_sha256`.",
+        "- `GET /v1/packages/:name`: fetch latest package metadata including `direct_spec` (`github.com/<owner>/<repo>[/<subdir>]@<version>`), `repository`, `git_ref`, `subdir`, `tarball_url`, and `merkle_sha256`.",
         "- `GET /v1/packages/:name/:version`: fetch an immutable versioned snapshot from `package_versions` (for example `/v1/packages/bm_web_kit/0.5.0`).",
         "- `POST /v1/verify`: verify `{package_name, allow_uses, lock_hash}` against registry ceilings and Merkle digest.",
         "- `POST /v1/packages`: publish or upsert a package version (requires `ACORN_PUBLISH_TOKEN`, HTTPS URLs, relative `subdir`).",
-        "- `GET /health`: service health, engine version (`Bitmunk 0.6.4`), Firestore backend status, and package count.",
+        "- `GET /health`: service health, engine version (`Bitmunk 0.6.5`), Firestore backend status, and package count.",
         "- `GET /llms.txt`: this machine-readable index.",
         "",
         "## 12 Canonical Capabilities",
@@ -99,11 +99,11 @@ pub fn render_registry_llms_txt() -> Str {
     return out + "\n";
 }
 
-test "render_registry_html and render_registry_llms_txt expose v0.6.4, game filter, footer-only llms.txt, and bitmunk-ai repos" {
+test "render_registry_html and render_registry_llms_txt expose v0.6.5, game filter, footer-only llms.txt, and bitmunk-ai repos" {
     let html = render_registry_html();
     assert(html.contains("<!DOCTYPE html>"));
     assert(html.contains("acorns.bitmunk.ai"));
-    assert(html.contains("Bitmunk 0.6.4"));
+    assert(html.contains("Bitmunk 0.6.5"));
     assert(html.contains("<svg viewBox=\"0 0 36 36\""));
     assert(html.contains("<search>"));
     assert(html.contains("value=\"game\""));
@@ -121,7 +121,8 @@ test "render_registry_html and render_registry_llms_txt expose v0.6.4, game filt
     assert(!html.contains("nethunter/bitmunk"));
     let llms = render_registry_llms_txt();
     assert(llms.contains("GET /v1/packages/:name/:version"));
-    assert(llms.contains("Bitmunk 0.6.4"));
+    assert(llms.contains("direct_spec"));
+    assert(llms.contains("Bitmunk 0.6.5"));
     assert(llms.contains("github.com/bitmunk-ai/acorns"));
     assert(llms.contains("POST /v1/verify"));
     assert(llms.contains("MANIFESTO.md"));

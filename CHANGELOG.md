@@ -4,6 +4,16 @@ All notable changes to the Acorn Package Registry (`bitmunk-ai/registry`) are do
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.5] - 2026-12-30
+
+### Added
+
+- Added Go-style `direct_spec` (`github.com/<owner>/<repo>[/<subdir>]@<version>`) to package JSON responses, `/llms.txt`, and the registry inspector UI so agents and developers can install directly from GitHub via `acorn add <direct_spec>` when `acorns.bitmunk.ai` is unreachable.
+
+### Changed
+
+- Bumped registry manifest, `/health` engine string, UI footer, `/llms.txt`, and `README.md` to `0.6.5`.
+
 ## [0.6.4] - 2026-12-30
 
 ### Fixed

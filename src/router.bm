@@ -229,7 +229,7 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     let cfg = self.firestore.load_fs_config();
     if is_get && path == "/health" {
         let cat = load_catalog(cfg);
-        let payload = f"\{\"status\":\"ok\",\"service\":\"acorns-registry\",\"engine\":\"Bitmunk 0.6.4\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"region\":\"{bm_json.encode.json_escape(cfg.region)}\",\"backend\":\"{cat.backend}\",\"package_count\":{cat.pkgs.len()}}";
+        let payload = f"\{\"status\":\"ok\",\"service\":\"acorns-registry\",\"engine\":\"Bitmunk 0.6.5\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"region\":\"{bm_json.encode.json_escape(cfg.region)}\",\"backend\":\"{cat.backend}\",\"package_count\":{cat.pkgs.len()}}";
         return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", payload);
     }
     if is_get && path == "/v1/packages" {
@@ -275,7 +275,7 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     return bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"route not found\"}");
 }
 
-test "router serves v0.6.4 health, bm_web_game, versioned bm_web_kit, publish validation, and policy verification" {
+test "router serves v0.6.5 health, bm_web_game, versioned bm_web_kit, publish validation, and policy verification" {
     let idx = handle_http_request(bm_web_kit.http.http_test_req("GET", "/", ""));
     assert(idx.body.contains("<!DOCTYPE html>"));
     assert_eq(idx.headers.get("cache-control").unwrap_or(""), "public, max-age=60, s-maxage=300");
@@ -283,10 +283,10 @@ test "router serves v0.6.4 health, bm_web_game, versioned bm_web_kit, publish va
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/app.js", "")).headers.get("cache-control").unwrap_or(""), "public, max-age=300, s-maxage=3600");
     let llms = handle_http_request(bm_web_kit.http.http_test_req("GET", "/llms.txt", ""));
     assert_eq(llms.status, 200);
-    assert(llms.body.contains("acorns.bitmunk.ai") && llms.body.contains("Bitmunk 0.6.4"));
+    assert(llms.body.contains("acorns.bitmunk.ai") && llms.body.contains("Bitmunk 0.6.5"));
     let h = handle_http_request(bm_web_kit.http.http_test_req("GET", "/health", ""));
     assert(h.body.contains("\"service\":\"acorns-registry\""));
-    assert(h.body.contains("Bitmunk 0.6.4"));
+    assert(h.body.contains("Bitmunk 0.6.5"));
     assert_eq(h.headers.get("cache-control").unwrap_or(""), "no-store");
     let pkgs = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages?q=bmdock&ai_free=1", ""));
     assert(pkgs.body.contains("bmdock"));

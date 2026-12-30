@@ -65,6 +65,19 @@ pub fn json_get_csv_or_array(raw: Str, key: Str) -> Str {
     };
 }
 
+@intent("Format a Go-style github.com/<owner>/<repo>[/<subdir>]@<version> direct specifier")
+pub fn pkg_direct_spec(pkg: self.types.RegPkg) -> Str {
+    if !pkg.repository.starts_with("https://github.com/") || pkg.git_ref == "" {
+        return "";
+    }
+    var base = pkg.repository.slice(8, pkg.repository.len());
+    if base.ends_with("/") { base = base.slice(0, base.len() - 1); }
+    if base.ends_with(".git") { base = base.slice(0, base.len() - 4); }
+    let sub = pkg.subdir.trim();
+    let path = if sub != "" { base + "/" + sub } else { base };
+    return if pkg.version != "" { path + "@" + pkg.version } else { path };
+}
+
 @intent("Serialize a RegPkg record to public API JSON format")
 pub fn pkg_to_json(pkg: self.types.RegPkg) -> Str {
     return bm_json.encode.json_object([
@@ -81,6 +94,7 @@ pub fn pkg_to_json(pkg: self.types.RegPkg) -> Str {
         bm_json.encode.json_kv_str("git_ref", pkg.git_ref),
         bm_json.encode.json_kv_str("subdir", pkg.subdir),
         bm_json.encode.json_kv_str("tarball_url", pkg.tarball_url),
+        bm_json.encode.json_kv_str("direct_spec", pkg_direct_spec(pkg)),
         bm_json.encode.json_kv_str("author", pkg.author),
         bm_json.encode.json_kv_str("status", pkg.status),
         bm_json.encode.json_kv_str("manifest_text", pkg.manifest_text),
@@ -126,11 +140,13 @@ test "json_util extracts firestore fields, arrays, and serializes remote package
         manifest_text: "Dep {}", source_snippet: "fn f() -> Int { return 1; }",
         symbol_count: 1, test_count: 1, line_count: 10, status: "verified",
     };
+    assert_eq(pkg_direct_spec(sample), "github.com/bitmunk-ai/acorns/packages/demo_pkg@0.1.0");
     let arr = pkgs_to_json_array([sample]);
     assert(arr.contains("\"name\":\"demo_pkg\""));
     assert(arr.contains("\"git_ref\":\"demo_pkg-v0.1.0\""));
     assert(arr.contains("\"subdir\":\"packages/demo_pkg\""));
     assert(arr.contains("\"tarball_url\":\"https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/demo_pkg-v0.1.0\""));
+    assert(arr.contains("\"direct_spec\":\"github.com/bitmunk-ai/acorns/packages/demo_pkg@0.1.0\""));
     assert(arr.contains("\"ai_free\":true"));
     let escaped_doc = "{\"fields\":{\"manifest_text\":{\"stringValue\":\"Dep { path: \\\"store:\\u003csha256\\u003e\\\" }\"}}}";
     assert_eq(fs_field_str(escaped_doc, "manifest_text"), "Dep { path: \"store:<sha256>\" }");
