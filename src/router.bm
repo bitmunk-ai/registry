@@ -166,32 +166,39 @@ pub fn handle_publish_package(body: Str, cfg: self.types.FsConfig) -> HttpRespon
     }
 }
 
+@intent("Emit structured request telemetry for a completed HTTP response and return it")
+fn finish_logged(req: HttpRequest, route_kind: Str, pkg_name: Str, pkg_version: Str, resp: HttpResponse) -> HttpResponse {
+    self.telemetry.log_request(req, route_kind, pkg_name, pkg_version, resp.status);
+    return resp;
+}
+
 @intent("Handle GET /v1/packages/<name> and GET /v1/packages/<name>/<version>")
-fn handle_get_package_route(rest: Str, cfg: self.types.FsConfig) -> HttpResponse {
+fn handle_get_package_route(req: HttpRequest, rest: Str, cfg: self.types.FsConfig) -> HttpResponse {
     let slash = bm_web_kit.url.str_find(rest, "/");
     if slash < 0 {
         if !self.types.is_valid_pkg_name(rest) {
-            return bm_web_kit.http.http_response(400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid package name\"}");
+            return finish_logged(req, "package", "", "", bm_web_kit.http.http_response(400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid package name\"}"));
         }
         let cat = load_catalog(cfg);
-        return match self.seed.find_pkg_by_name(cat.pkgs, rest) {
+        let resp = match self.seed.find_pkg_by_name(cat.pkgs, rest) {
             .Some(pkg) => {
                 let b = f"\{\"ok\":true,\"backend\":\"{cat.backend}\",\"package\":{self.json_util.pkg_to_json(pkg)}}";
                 yield bm_web_kit.http.http_response_cached(200, "application/json; charset=utf-8", "public, max-age=30, s-maxage=120", b);
             },
             .None => bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"package not found\"}"),
         };
+        return finish_logged(req, "package", rest, "", resp);
     }
     let name = rest.slice(0, slash);
     let ver = rest.slice(slash + 1, rest.len());
     if !self.types.is_valid_pkg_name(name) || !self.types.is_valid_version(ver) {
-        return bm_web_kit.http.http_response(400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid package name or version\"}");
+        return finish_logged(req, "version", "", "", bm_web_kit.http.http_response(400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid package name or version\"}"));
     }
     match self.firestore.fs_get_package_version(cfg, name, ver) {
         .Ok(opt) => match opt {
             .Some(pkg) => {
                 let b = f"\{\"ok\":true,\"backend\":\"firestore\",\"package\":{self.json_util.pkg_to_json(pkg)}}";
-                return bm_web_kit.http.http_response_cached(200, "application/json; charset=utf-8", "public, max-age=300, s-maxage=3600", b);
+                return finish_logged(req, "version", name, ver, bm_web_kit.http.http_response_cached(200, "application/json; charset=utf-8", "public, max-age=300, s-maxage=3600", b));
             },
             .None => {},
         },
@@ -199,13 +206,14 @@ fn handle_get_package_route(rest: Str, cfg: self.types.FsConfig) -> HttpResponse
             let _d = e.len();
         },
     }
-    return match self.seed.find_pkg_by_name_and_version(self.seed.seed_package_versions(), name, ver) {
+    let resp = match self.seed.find_pkg_by_name_and_version(self.seed.seed_package_versions(), name, ver) {
         .Some(pkg) => {
             let b = f"\{\"ok\":true,\"backend\":\"seed\",\"package\":{self.json_util.pkg_to_json(pkg)}}";
             yield bm_web_kit.http.http_response_cached(200, "application/json; charset=utf-8", "public, max-age=300, s-maxage=3600", b);
         },
         .None => bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"package version not found\"}"),
     };
+    return finish_logged(req, "version", name, ver, resp);
 }
 
 @intent("Dispatch HTTP requests for acorns.bitmunk.ai across UI, health, and REST API routes")
@@ -215,7 +223,7 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
     if req.method == "OPTIONS" { return bm_web_kit.http.http_response(204, "text/plain; charset=utf-8", ""); }
     if is_get && path == "/favicon.ico" { return bm_web_kit.http.http_response(204, "image/x-icon", ""); }
     if is_get && (path == "/" || path == "/index.html") {
-        return bm_web_kit.http.http_response_cached(200, "text/html; charset=utf-8", "public, max-age=60, s-maxage=300", self.ui_html.render_registry_html());
+        return finish_logged(req, "index", "", "", bm_web_kit.http.http_response_cached(200, "text/html; charset=utf-8", "public, max-age=60, s-maxage=300", self.ui_html.render_registry_html()));
     }
     if is_get && path == "/styles.css" {
         return bm_web_kit.http.http_response_cached(200, "text/css; charset=utf-8", "public, max-age=300, s-maxage=3600", self.styles.registry_css());
@@ -224,12 +232,12 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
         return bm_web_kit.http.http_response_cached(200, "application/javascript; charset=utf-8", "public, max-age=300, s-maxage=3600", self.ui_js.registry_js());
     }
     if is_get && path == "/llms.txt" {
-        return bm_web_kit.http.http_response_cached(200, "text/plain; charset=utf-8", "public, max-age=300, s-maxage=3600", self.ui_html.render_registry_llms_txt());
+        return finish_logged(req, "other", "", "", bm_web_kit.http.http_response_cached(200, "text/plain; charset=utf-8", "public, max-age=300, s-maxage=3600", self.ui_html.render_registry_llms_txt()));
     }
     let cfg = self.firestore.load_fs_config();
     if is_get && path == "/health" {
         let cat = load_catalog(cfg);
-        let payload = f"\{\"status\":\"ok\",\"service\":\"acorns-registry\",\"engine\":\"Bitmunk 0.6.5\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"region\":\"{bm_json.encode.json_escape(cfg.region)}\",\"backend\":\"{cat.backend}\",\"package_count\":{cat.pkgs.len()}}";
+        let payload = f"\{\"status\":\"ok\",\"service\":\"acorns-registry\",\"engine\":\"Bitmunk 0.6.7\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"region\":\"{bm_json.encode.json_escape(cfg.region)}\",\"backend\":\"{cat.backend}\",\"package_count\":{cat.pkgs.len()}}";
         return bm_web_kit.http.http_response(200, "application/json; charset=utf-8", payload);
     }
     if is_get && path == "/v1/packages" {
@@ -241,41 +249,49 @@ pub fn handle_http_request(req: HttpRequest) -> HttpResponse {
         let ai_free = ai_raw == "1" || ai_raw == "true";
         let matched = filter_packages(cat.pkgs, q, cap, ctg, ai_free);
         let body_out = f"\{\"ok\":true,\"backend\":\"{cat.backend}\",\"database\":\"{bm_json.encode.json_escape(cfg.database_id)}\",\"count\":{matched.len()},\"packages\":{self.json_util.pkgs_to_json_array(matched)}}";
-        return bm_web_kit.http.http_response_cached(200, "application/json; charset=utf-8", "public, max-age=15, s-maxage=60", body_out);
+        return finish_logged(req, "list", "", "", bm_web_kit.http.http_response_cached(200, "application/json; charset=utf-8", "public, max-age=15, s-maxage=60", body_out));
     }
     if is_get && path.starts_with("/v1/packages/") {
-        return handle_get_package_route(path.slice(13, path.len()), cfg);
+        return handle_get_package_route(req, path.slice(13, path.len()), cfg);
     }
     if req.method == "POST" && path == "/v1/verify" {
         match Json.decode_validated<self.types.VerifyReq>(req.body) {
             .Ok(vr) => {
+                let safe_name = if self.types.is_valid_pkg_name(vr.package_name) { vr.package_name } else { "" };
                 let cat = load_catalog(cfg);
                 match self.seed.find_pkg_by_name(cat.pkgs, vr.package_name) {
                     .Some(pkg) => {
                         let out = verify_pkg_policy(pkg, vr.allow_uses, vr.lock_hash);
                         let st = if out.contains("\"ok\":true") { 200 } else { 422 };
-                        return bm_web_kit.http.http_response(st, "application/json; charset=utf-8", out);
+                        return finish_logged(req, "other", safe_name, "", bm_web_kit.http.http_response(st, "application/json; charset=utf-8", out));
                     },
                     .None => {
-                        return bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"verified\":false,\"error\":\"package not found\"}");
+                        return finish_logged(req, "other", safe_name, "", bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"verified\":false,\"error\":\"package not found\"}"));
                     },
                 }
             },
             .Err(err) => {
-                return bm_web_kit.http.http_response(422, "application/json; charset=utf-8", "{\"ok\":false,\"verified\":false,\"error\":\"" + bm_json.encode.json_escape(err) + "\"}");
+                return finish_logged(req, "other", "", "", bm_web_kit.http.http_response(422, "application/json; charset=utf-8", "{\"ok\":false,\"verified\":false,\"error\":\"" + bm_json.encode.json_escape(err) + "\"}"));
             },
         }
     }
     if req.method == "POST" && path == "/v1/packages" {
         return match Untrusted.validate(req.body) {
-            .Ok(raw_body) => handle_publish_package(raw_body, cfg),
-            .Err(err) => bm_web_kit.http.http_response(400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"" + bm_json.encode.json_escape(err) + "\"}"),
+            .Ok(raw_body) => {
+                let resp = handle_publish_package(raw_body, cfg);
+                let raw_name = bm_json.decode.json_get_str(raw_body, "name");
+                let raw_ver = bm_json.decode.json_get_str(raw_body, "version");
+                let safe_name = if self.types.is_valid_pkg_name(raw_name) { raw_name } else { "" };
+                let safe_ver = if self.types.is_valid_version(raw_ver) { raw_ver } else { "" };
+                yield finish_logged(req, "publish", safe_name, safe_ver, resp);
+            },
+            .Err(err) => finish_logged(req, "publish", "", "", bm_web_kit.http.http_response(400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"" + bm_json.encode.json_escape(err) + "\"}")),
         };
     }
-    return bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"route not found\"}");
+    return finish_logged(req, "other", "", "", bm_web_kit.http.http_response(404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"route not found\"}"));
 }
 
-test "router serves v0.6.5 health, bm_web_game, versioned bm_web_kit, publish validation, and policy verification" {
+test "router serves v0.6.7 health, telemetry routes, bm_web_game, versioned bm_web_kit, publish validation, and policy verification" {
     let idx = handle_http_request(bm_web_kit.http.http_test_req("GET", "/", ""));
     assert(idx.body.contains("<!DOCTYPE html>"));
     assert_eq(idx.headers.get("cache-control").unwrap_or(""), "public, max-age=60, s-maxage=300");
@@ -283,14 +299,16 @@ test "router serves v0.6.5 health, bm_web_game, versioned bm_web_kit, publish va
     assert_eq(handle_http_request(bm_web_kit.http.http_test_req("GET", "/app.js", "")).headers.get("cache-control").unwrap_or(""), "public, max-age=300, s-maxage=3600");
     let llms = handle_http_request(bm_web_kit.http.http_test_req("GET", "/llms.txt", ""));
     assert_eq(llms.status, 200);
-    assert(llms.body.contains("acorns.bitmunk.ai") && llms.body.contains("Bitmunk 0.6.5"));
+    assert(llms.body.contains("acorns.bitmunk.ai") && llms.body.contains("Bitmunk 0.6.7"));
     let h = handle_http_request(bm_web_kit.http.http_test_req("GET", "/health", ""));
     assert(h.body.contains("\"service\":\"acorns-registry\""));
-    assert(h.body.contains("Bitmunk 0.6.5"));
+    assert(h.body.contains("Bitmunk 0.6.7"));
     assert_eq(h.headers.get("cache-control").unwrap_or(""), "no-store");
     let pkgs = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages?q=bmdock&ai_free=1", ""));
     assert(pkgs.body.contains("bmdock"));
-    let one = handle_http_request(bm_web_kit.http.http_test_req("GET", "/v1/packages/bm_web_kit", ""));
+    var cli_hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    cli_hdrs.insert("User-Agent", "acorn-cli/0.6.7");
+    let one = handle_http_request(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages/bm_web_kit", cli_hdrs, ""));
     assert(one.body.contains("\"version\":\"0.6.0\""));
     assert(one.body.contains("fb5c5bc043451c7bf59bb980e94300d8f166b46c8388429ac52f23679671e9cd"));
     assert(one.body.contains("\"tarball_url\":\"https://codeload.github.com/bitmunk-ai/acorns/tar.gz/refs/tags/bm_web_kit-v0.6.0\""));
@@ -313,7 +331,7 @@ test "router serves v0.6.5 health, bm_web_game, versioned bm_web_kit, publish va
     assert(ok_ver.body.contains("\"verified\":true"));
     let bad_ver = handle_http_request(bm_web_kit.http.http_test_req("POST", "/v1/verify", "{\"package_name\":\"bmdock\",\"allow_uses\":\"io\",\"lock_hash\":\"\"}"));
     assert(bad_ver.body.contains("E_DEP_CAPABILITY_VIOLATION"));
-    assert_eq(handle_http_request(bm_web_kit.http.http_test_req("POST", "/v1/packages", "{}")).status, 503);
+    assert_eq(handle_http_request(bm_web_kit.http.http_test_req("POST", "/v1/packages", "{\"name\":\"demo_pkg\",\"version\":\"1.0.0\"}")).status, 503);
     assert(check_publish_token(Secret.new("abc"), "abc"));
     assert(!check_publish_token(Secret.new("abc"), "xyz"));
     match build_published_pkg("{\"name\":\"my_pkg\",\"version\":\"1.0.0\",\"summary\":\"Demo pkg\",\"capabilities\":[\"crypto\",\"fs\"],\"deps\":\"bm_web_kit@0.6.0\",\"repository\":\"https://github.com/bitmunk-ai/acorns\",\"git_ref\":\"my_pkg-v1.0.0\",\"subdir\":\"packages/my_pkg\"}") {

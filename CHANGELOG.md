@@ -4,6 +4,17 @@ All notable changes to the Acorn Package Registry (`bitmunk-ai/registry`) are do
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.7] - 2027-01-02
+
+### Added
+
+- Added structured Cloud Logging request telemetry module (`src/telemetry.bm`) classifying callers from non-secret HTTP headers (`acorn_cli` / `bitmunk_cli`, AI agents including `claude`, `openai`, `perplexity`, `google_ai`, `cursor_ide`, generic CLI HTTP fetchers `curl`/`python`/`node`/`go`, browsers via `Sec-Fetch-Mode`/`Sec-Ch-Ua`/`Mozilla`, bots, and `unknown`).
+- Wired single-line JSON stdout telemetry (`severity: "INFO"`, `event: "registry_request"`) into `GET /`, `GET /llms.txt`, `GET /v1/packages`, `GET /v1/packages/<name>`, `GET /v1/packages/<name>/<version>`, `POST /v1/verify`, and `POST /v1/packages` while skipping `/health` and static asset probes and never logging `Authorization` headers, publish tokens, `Secret<Str>` values, query parameters, or OAuth2 tokens.
+
+### Changed
+
+- Bumped registry manifest, `/health` engine string, UI footer, `/llms.txt`, and `README.md` to `0.6.7`.
+
 ## [0.6.5] - 2026-12-30
 
 ### Added

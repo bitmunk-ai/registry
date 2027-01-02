@@ -1,0 +1,298 @@
+module registry.telemetry uses { io }
+
+@desc("Classified HTTP request caller metadata extracted from non-secret headers")
+pub struct CallerInfo {
+    pub caller_class: Str,
+    pub agent_family: Str,
+    pub user_agent: Str,
+}
+
+@intent("Strip ASCII control bytes and safely truncate a UTF-8 string for single-line JSON logs")
+pub fn sanitize_log_str(raw: Str, max_bytes: Int) -> Str {
+    let src = Bytes.from_str(raw);
+    let out = ByteBuf.new();
+    let n = src.len();
+    var i = 0;
+    while i < n {
+        let b = src.byte_at(i).unwrap_or(0);
+        if b == 9 || b == 10 || b == 13 {
+            out.push_byte(32);
+        } else if b >= 32 && b != 127 {
+            out.push_byte(b);
+        }
+        i = i + 1;
+    }
+    let cleaned = out.finish().to_str().trim();
+    if max_bytes <= 0 { return ""; }
+    if cleaned.len() <= max_bytes { return cleaned; }
+    let bs = Bytes.from_str(cleaned);
+    var cut = max_bytes;
+    while cut > 0 {
+        let b = bs.byte_at(cut).unwrap_or(0);
+        if b >= 128 && b < 192 {
+            cut = cut - 1;
+        } else {
+            break;
+        }
+    }
+    return cleaned.slice(0, cut).trim();
+}
+
+@intent("Read and sanitize a single non-secret HTTP request header bounded by max_bytes")
+fn read_safe_header(req: HttpRequest, name: Str, max_bytes: Int) -> Str {
+    let raw = match bm_web_kit.http.req_header(req, name) {
+        .Some(u) => Untrusted.validate(u).unwrap_or(""),
+        .None => "",
+    };
+    return sanitize_log_str(raw, max_bytes);
+}
+
+@intent("Identify first-party Acorn or Bitmunk CLI user-agent strings")
+fn detect_bitmunk_cli(ua_l: Str) -> Str {
+    if ua_l.contains("acorn-cli") || ua_l.starts_with("acorn/") || ua_l == "acorn" || ua_l.contains(" acorn/") {
+        return "acorn_cli";
+    }
+    if ua_l.contains("bitmunk") || ua_l.contains("bmdock") {
+        return "bitmunk_cli";
+    }
+    return "";
+}
+
+@intent("Identify known AI coding and browsing agent families from a lowercased user-agent")
+fn detect_ai_agent(ua_l: Str) -> Str {
+    if ua_l.contains("claudebot") || ua_l.contains("claude-web") || ua_l.contains("claude-user") || ua_l.contains("anthropic") || ua_l.contains("claude") {
+        return "claude";
+    }
+    if ua_l.contains("chatgpt") || ua_l.contains("gptbot") || ua_l.contains("oai-searchbot") || ua_l.contains("openai") || ua_l.contains("codex") {
+        return "openai";
+    }
+    if ua_l.contains("perplexity") {
+        return "perplexity";
+    }
+    if ua_l.contains("google-extended") || ua_l.contains("gemini") || ua_l.contains("google-cloudvertexbot") || ua_l.contains("vertexai") || ua_l.contains("antigravity") {
+        return "google_ai";
+    }
+    if ua_l.contains("cursor/") || ua_l.contains("cursor-") || ua_l == "cursor" || ua_l.starts_with("cursor ") {
+        return "cursor_ide";
+    }
+    if ua_l.contains("cohere-ai") || ua_l.contains("mistral") || ua_l.contains("deepseek") || ua_l.contains("windsurf") || ua_l.contains("aider") || ua_l.contains("cline") || ua_l.contains("meta-externalagent") {
+        return "other_ai";
+    }
+    return "";
+}
+
+@intent("Identify generic CLI and scripting HTTP client families from a lowercased user-agent")
+fn detect_generic_cli(ua_l: Str) -> Str {
+    if ua_l.contains("curl/") || ua_l == "curl" || ua_l.contains("libcurl") {
+        return "curl";
+    }
+    if ua_l.contains("python") || ua_l.contains("httpx") || ua_l.contains("aiohttp") || ua_l.contains("urllib") {
+        return "python";
+    }
+    if ua_l.contains("node-fetch") || ua_l.contains("undici") || ua_l.contains("axios") || ua_l.contains("node/") || ua_l.starts_with("node ") || ua_l == "node" || ua_l.contains("bun/") || ua_l.contains("deno/") {
+        return "node";
+    }
+    if ua_l.contains("go-http-client") || ua_l.starts_with("go/") {
+        return "go";
+    }
+    if ua_l.contains("wget") || ua_l.contains("httpie") || ua_l.contains("reqwest") || ua_l.contains("okhttp") || ua_l.contains("insomnia") || ua_l.contains("postman") {
+        return "http_client";
+    }
+    return "";
+}
+
+@intent("Check whether a lowercased user-agent represents an automated crawler or probe bot")
+fn is_bot_ua(ua_l: Str) -> Bool {
+    if ua_l.contains("googlebot") || ua_l.contains("bingbot") || ua_l.contains("duckduckbot") || ua_l.contains("yandexbot") || ua_l.contains("baiduspider") || ua_l.contains("applebot") {
+        return true;
+    }
+    if ua_l.contains("bytespider") || ua_l.contains("ccbot") || ua_l.contains("amazonbot") || ua_l.contains("slurp") || ua_l.contains("googlehc") || ua_l.contains("kube-probe") {
+        return true;
+    }
+    return ua_l.contains("crawler") || ua_l.contains("spider") || ua_l.contains("bot/") || ua_l.contains("bot;") || ua_l.ends_with("bot");
+}
+
+@intent("Classify an inbound HTTP request caller using non-secret User-Agent and browser fetch headers")
+pub fn classify_caller(req: HttpRequest) -> CallerInfo {
+    let ua = read_safe_header(req, "user-agent", 160);
+    let sec_fetch = read_safe_header(req, "sec-fetch-mode", 32);
+    let sec_ch_ua = read_safe_header(req, "sec-ch-ua", 64);
+    let ua_l = bm_web_kit.url.to_lower(ua);
+    let bm_cli = detect_bitmunk_cli(ua_l);
+    if bm_cli != "" {
+        return CallerInfo { caller_class: "cli", agent_family: bm_cli, user_agent: ua };
+    }
+    let ai_fam = detect_ai_agent(ua_l);
+    if ai_fam != "" {
+        return CallerInfo { caller_class: "agent", agent_family: ai_fam, user_agent: ua };
+    }
+    if is_bot_ua(ua_l) {
+        return CallerInfo { caller_class: "bot", agent_family: "none", user_agent: ua };
+    }
+    let gen_cli = detect_generic_cli(ua_l);
+    if gen_cli != "" {
+        return CallerInfo { caller_class: "cli", agent_family: gen_cli, user_agent: ua };
+    }
+    if sec_fetch != "" || sec_ch_ua != "" || ua_l.contains("mozilla/") {
+        return CallerInfo { caller_class: "browser", agent_family: "none", user_agent: ua };
+    }
+    return CallerInfo { caller_class: "unknown", agent_family: "none", user_agent: ua };
+}
+
+@intent("Format a single-line Cloud Logging structured JSON telemetry event without touching secrets")
+pub fn format_request_log(req: HttpRequest, route_kind: Str, pkg_name: Str, pkg_version: Str, status: Int) -> Str {
+    let caller = classify_caller(req);
+    let clean_path = sanitize_log_str(bm_web_kit.url.strip_query(req.path), 200);
+    let safe_method = sanitize_log_str(req.method, 16);
+    var fields: List<Str> = [
+        bm_json.encode.json_kv_str("severity", "INFO"),
+        bm_json.encode.json_kv_str("event", "registry_request"),
+        bm_json.encode.json_kv_str("method", safe_method),
+        bm_json.encode.json_kv_str("path", clean_path),
+        bm_json.encode.json_kv_str("route_kind", sanitize_log_str(route_kind, 24)),
+    ];
+    let safe_pkg = sanitize_log_str(pkg_name, 64);
+    if safe_pkg != "" {
+        fields.push(bm_json.encode.json_kv_str("package_name", safe_pkg));
+    }
+    let safe_ver = sanitize_log_str(pkg_version, 32);
+    if safe_ver != "" {
+        fields.push(bm_json.encode.json_kv_str("package_version", safe_ver));
+    }
+    fields.push(bm_json.encode.json_kv_int("status", status));
+    fields.push(bm_json.encode.json_kv_str("caller_class", caller.caller_class));
+    fields.push(bm_json.encode.json_kv_str("agent_family", caller.agent_family));
+    fields.push(bm_json.encode.json_kv_str("user_agent", caller.user_agent));
+    return bm_json.encode.json_object(fields);
+}
+
+@intent("Write a single-line structured JSON request telemetry record to stdout for Cloud Logging")
+pub fn log_request(req: HttpRequest, route_kind: Str, pkg_name: Str, pkg_version: Str, status: Int) -> Unit {
+    println(format_request_log(req, route_kind, pkg_name, pkg_version, status));
+}
+
+test "telemetry classifies cli, AI agents, browsers, bots, and unknown callers safely" {
+    var h_acorn: Map<Str, Str> = Map.new<Str, Str>();
+    h_acorn.insert("User-Agent", "acorn-cli/0.6.7 (linux-x86_64)");
+    let c_acorn = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages/bm_json", h_acorn, ""));
+    assert_eq(c_acorn.caller_class, "cli");
+    assert_eq(c_acorn.agent_family, "acorn_cli");
+
+    var h_bm: Map<Str, Str> = Map.new<Str, Str>();
+    h_bm.insert("User-Agent", "bitmunk/0.6.7");
+    let c_bm = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages", h_bm, ""));
+    assert_eq(c_bm.caller_class, "cli");
+    assert_eq(c_bm.agent_family, "bitmunk_cli");
+
+    var h_claude: Map<Str, Str> = Map.new<Str, Str>();
+    h_claude.insert("User-Agent", "Claude-User/1.0 (+https://anthropic.com)");
+    let c_claude = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/llms.txt", h_claude, ""));
+    assert_eq(c_claude.caller_class, "agent");
+    assert_eq(c_claude.agent_family, "claude");
+
+    var h_oai: Map<Str, Str> = Map.new<Str, Str>();
+    h_oai.insert("User-Agent", "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0");
+    let c_oai = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages", h_oai, ""));
+    assert_eq(c_oai.caller_class, "agent");
+    assert_eq(c_oai.agent_family, "openai");
+
+    var h_pplx: Map<Str, Str> = Map.new<Str, Str>();
+    h_pplx.insert("User-Agent", "PerplexityBot/1.0");
+    let c_pplx = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/", h_pplx, ""));
+    assert_eq(c_pplx.caller_class, "agent");
+    assert_eq(c_pplx.agent_family, "perplexity");
+
+    var h_gai: Map<Str, Str> = Map.new<Str, Str>();
+    h_gai.insert("User-Agent", "Google-Extended/1.0");
+    let c_gai = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/", h_gai, ""));
+    assert_eq(c_gai.caller_class, "agent");
+    assert_eq(c_gai.agent_family, "google_ai");
+
+    var h_cursor: Map<Str, Str> = Map.new<Str, Str>();
+    h_cursor.insert("User-Agent", "Cursor/0.48.0");
+    h_cursor.insert("Sec-Fetch-Mode", "cors");
+    let c_cursor = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages/bm_web_kit", h_cursor, ""));
+    assert_eq(c_cursor.caller_class, "agent");
+    assert_eq(c_cursor.agent_family, "cursor_ide");
+
+    var h_curl: Map<Str, Str> = Map.new<Str, Str>();
+    h_curl.insert("User-Agent", "curl/8.5.0");
+    let c_curl = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages", h_curl, ""));
+    assert_eq(c_curl.caller_class, "cli");
+    assert_eq(c_curl.agent_family, "curl");
+
+    var h_py: Map<Str, Str> = Map.new<Str, Str>();
+    h_py.insert("User-Agent", "python-requests/2.32.3");
+    let c_py = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages", h_py, ""));
+    assert_eq(c_py.caller_class, "cli");
+    assert_eq(c_py.agent_family, "python");
+
+    var h_node: Map<Str, Str> = Map.new<Str, Str>();
+    h_node.insert("User-Agent", "undici");
+    let c_node = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages", h_node, ""));
+    assert_eq(c_node.caller_class, "cli");
+    assert_eq(c_node.agent_family, "node");
+
+    var h_go: Map<Str, Str> = Map.new<Str, Str>();
+    h_go.insert("User-Agent", "Go-http-client/2.0");
+    let c_go = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/v1/packages", h_go, ""));
+    assert_eq(c_go.caller_class, "cli");
+    assert_eq(c_go.agent_family, "go");
+
+    var h_br: Map<Str, Str> = Map.new<Str, Str>();
+    h_br.insert("Sec-Fetch-Mode", "navigate");
+    h_br.insert("Sec-Ch-Ua", "\"Chromium\";v=\"131\"");
+    let c_br = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/", h_br, ""));
+    assert_eq(c_br.caller_class, "browser");
+    assert_eq(c_br.agent_family, "none");
+
+    var h_bot: Map<Str, Str> = Map.new<Str, Str>();
+    h_bot.insert("User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)");
+    let c_bot = classify_caller(bm_web_kit.http.http_test_req_hdrs("GET", "/", h_bot, ""));
+    assert_eq(c_bot.caller_class, "bot");
+    assert_eq(c_bot.agent_family, "none");
+
+    let c_unk = classify_caller(bm_web_kit.http.http_test_req("GET", "/", ""));
+    assert_eq(c_unk.caller_class, "unknown");
+    assert_eq(c_unk.agent_family, "none");
+}
+
+test "telemetry formats single-line JSON logs, sanitizes control chars, and excludes secrets" {
+    assert_eq(sanitize_log_str("hello\nworld\r\t!", 64), "hello world  !");
+    assert_eq(sanitize_log_str("abcdef", 4), "abcd");
+    assert_eq(sanitize_log_str("abc😀def", 5), "abc");
+
+    var hdrs: Map<Str, Str> = Map.new<Str, Str>();
+    hdrs.insert("User-Agent", "acorn-cli/0.6.7\n{\"injected\":true}");
+    hdrs.insert("Authorization", "Bearer super-secret-token-xyz");
+    let req = bm_web_kit.http.http_test_req_hdrs(
+        "POST",
+        "/v1/packages?token=leak_query_secret",
+        hdrs,
+        "{\"token\":\"body-publish-secret\",\"name\":\"bm_json\",\"version\":\"0.1.1\"}",
+    );
+    let line = format_request_log(req, "publish", "bm_json", "0.1.1", 201);
+    assert(!line.contains("\n"));
+    assert(!line.contains("\r"));
+    assert(line.contains("\"severity\":\"INFO\""));
+    assert(line.contains("\"event\":\"registry_request\""));
+    assert(line.contains("\"method\":\"POST\""));
+    assert(line.contains("\"path\":\"/v1/packages\""));
+    assert(line.contains("\"route_kind\":\"publish\""));
+    assert(line.contains("\"package_name\":\"bm_json\""));
+    assert(line.contains("\"package_version\":\"0.1.1\""));
+    assert(line.contains("\"status\":201"));
+    assert(line.contains("\"caller_class\":\"cli\""));
+    assert(line.contains("\"agent_family\":\"acorn_cli\""));
+    assert(!line.contains("super-secret-token-xyz"));
+    assert(!line.contains("body-publish-secret"));
+    assert(!line.contains("leak_query_secret"));
+    assert(Json.parse(line).is_ok());
+
+    let idx_line = format_request_log(bm_web_kit.http.http_test_req("GET", "/", ""), "index", "", "", 200);
+    assert(!idx_line.contains("\"package_name\""));
+    assert(!idx_line.contains("\"package_version\""));
+    assert(Json.parse(idx_line).is_ok());
+
+    log_request(bm_web_kit.http.http_test_req("GET", "/v1/packages", ""), "list", "", "", 200);
+}

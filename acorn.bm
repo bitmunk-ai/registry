@@ -1,6 +1,6 @@
 Package {
     name: "acorn_registry",
-    version: "0.6.5",
+    version: "0.6.7",
     ai_profile: "none",
     arch: Arch {
         max_file_lines: 500,
